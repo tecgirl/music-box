@@ -1,4 +1,4 @@
-/* Music Box v2.0.0 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
+/* Music Box v2.0.1 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
  *
  * A tooth is a steel cantilever: a strong fundamental and a few inharmonic partials (6.27, 17.5 times it) that die at
  * once. Each partial is a two-pole resonator, struck from rest, so a note starts at zero and never clicks. Plucking a
@@ -21,17 +21,13 @@ typedef struct {
     int32_t left;                        /* samples to go; 0 = free */
     int16_t note, tooth;                 /* tooth -1: a synth note */
     uint8_t np, held, damping;
-    float fade;                          /* a run's teeth: caught as the next is plucked (1: rings on) */
 } voice_t;
 static voice_t v[NV];
 
-typedef struct { uint8_t on, n; float vel, tone; } roll_t;    /* mandolin: a run, and the pins of it still to come */
-static roll_t roll[MB_TEETH];
 typedef struct { int32_t in; uint8_t tooth; float vel, tone; } late_t;     /* pins set a little behind their line */
 static late_t late[64];
 static int nlate;
 static float tone = 1.0f;                /* how bright the pin now striking is */
-static int32_t roll_in;                  /* samples to a run's next pin */
 
 /* requests from the main loop, taken by the render: one writer (under the lock), one reader */
 typedef struct { uint8_t kind, a; float vel; } ev_t;
@@ -47,8 +43,6 @@ static float fdn[L0 + L1 + L2 + L3] MB_POOL;
 static uint32_t fi[4];
 static float flp[4], lim_g = 1.0f, dcl, dcr, dxl, dxr;
 static uint32_t seed = 0x1234567u;
-static uint8_t mate[MB_TEETH];           /* mandolin: which tooth of each group of four was plucked last */
-static int in_run;                       /* the pin now striking has another right behind it */
 static float patina, soft[2], thin[2], wood_l[2], wood_b[2];     /* the old box: how old, and its wood */
 /* Whirr: the governor hunts, and the tempo swings to either side of the one that is set */
 #define SWING_BPM 15.0f                  /* either way, with the knob at full */
@@ -90,23 +84,12 @@ static float swing(float x)              /* a sine, once round for each 1 of x *
 typedef struct { float ratio, amp, t60; } part_t;
 static const part_t PARTS[MB_NTEX][NP] = {
     [TEX_COMB] = {{1.0f, 1.0f, 4.2f}, {2.003f, 0.09f, 1.6f}, {6.27f, 0.20f, 0.45f}, {17.5f, 0.06f, 0.06f}, {3.004f, 0, 1.3f}},
-    /* the same steel as the single comb's, longer and heavier: a big cylinder box. The mandolin is in the pinning */
+    /* the same steel as the single comb's, longer and heavier: a big cylinder box. One pluck a pin */
     [TEX_MANDOLIN] = {{1.0f, 1.0f, 6.0f}, {2.003f, 0.12f, 2.4f}, {6.27f, 0.24f, 0.50f}, {17.5f, 0.07f, 0.06f}, {3.004f, 0, 1.3f}},
     [TEX_PIANO] = {{1.0f, 1.0f, 6.0f}, {2.004f, 0.30f, 2.8f}, {3.012f, 0.13f, 1.5f}, {4.03f, 0.05f, 0.9f}, {6.27f, 0.14f, 0.3f}},
     [TEX_HARP] = {{1.0f, 0.75f, 7.0f}, {1.0022f, 0.55f, 6.4f}, {2.002f, 0.34f, 4.5f}, {2.0062f, 0.22f, 4.0f}, {6.27f, 0.03f, 0.3f}},
     [TEX_ZITHER] = {{1.0f, 1.0f, 1.9f}, {2.0f, 0.55f, 1.25f}, {3.0f, 0.42f, 0.95f}, {4.0f, 0.27f, 0.7f}, {5.0f, 0.19f, 0.5f}},
 };
-
-static float rootx(float x)              /* square root */
-{
-    union { float f; int32_t i; } u;
-    if (x <= 0.0f)
-        return 0.0f;
-    u.f = x;
-    u.i = (u.i >> 1) + 0x1FBD1DF5;
-    u.f = 0.5f * (u.f + x / u.f);
-    return 0.5f * (u.f + x / u.f);
-}
 
 static voice_t *take(int note, int tooth)
 {
@@ -132,7 +115,6 @@ static float worn(int tooth, int what)
     return (float)(h >> 8 & 1023u) * (1.0f / 1023.0f);
 }
 
-#define RUN_FADE 0.99979f                /* a sample: 110 ms to a third */
 static void strike(int note, int tooth, float vel, int held)
 {
     const part_t *p = PARTS[mb.song.tex];
@@ -143,17 +125,10 @@ static void strike(int note, int tooth, float vel, int held)
     float bright = (float)mb.par[P_BRIGHT] * (1.0f / 64.0f);              /* 1 in the middle */
     float dec = exp2x(((float)mb.par[P_DECAY] - 64.0f) * (1.0f / 24.0f)); /* x 1/6 .. 6 */
     float hi = exp2x((72.0f - (float)note) * (1.0f / 22.0f));             /* high teeth ring shorter */
-    int group = tooth >= 0 && mb.song.tex == TEX_MANDOLIN, key = group ? tooth + 32 * mate[tooth] : tooth;
-    voice_t *s = take(note, key);
-    float keep = s->left && s->note == note && s->tooth == key ? 0.25f * (s->fade < 1.0f ? s->gain : 1.0f) : 0.0f, t60 = 0.0f, det = (float)mb.par[P_DETUNE] * 0.02f;
+    voice_t *s = take(note, tooth);
+    float keep = s->left && s->note == note ? 0.25f : 0.0f, t60 = 0.0f, det = (float)mb.par[P_DETUNE] * 0.02f;
     int k, n = 0;
-    voice_t *last = 0;
     float vb = 0.35f + 0.65f * vel;      /* a harder pluck is brighter */
-    /* the next tooth of a group starts in step with the last: out of step, the two would cancel by turns, and warble */
-    if (group)
-        for (k = 0; k < NV; k++)
-            if (v[k].left && &v[k] != s && v[k].note == note && v[k].tooth == tooth + 32 * (int)((mate[tooth] + 3u) & 3u))
-                last = &v[k];
     for (k = 0; k < NP; k++) {
         float f = f0 * p[k].ratio, t = p[k].t60 * dec * hi * dull, r, w, am = p[k].amp;
         /* the tone of an old comb: the glassy strike (the partials past the fifth) goes, and the octave and the twelfth
@@ -176,22 +151,15 @@ static void strike(int note, int tooth, float vel, int held)
         r = exp2x(-9.965784f / (t * MB_RATE));   /* -60 dB = 2^-9.97 */
         s->a[n] = 2.0f * r * (1.0f - 2.0f * sinx(w * 0.5f) * sinx(w * 0.5f));   /* 2 r cos w */
         s->b[n] = -r * r;
-        if (last && n < last->np && p[k].ratio < 5.5f) {
-            float y1 = last->y1[n], y2 = last->y2[n], now = rootx(y1 * y1 + y2 * y2 - y1 * y2 * last->a[n]) / sinx(w);
-            keep = 0.0f;
-            s->y1[n] = now > 1e-4f ? y1 * am * vel / now : 0.0f;
-            s->y2[n] = now > 1e-4f ? y2 * am * vel / now : -am * vel * sinx(w) / r;
-        } else {
-            s->y1[n] *= keep;
-            s->y2[n] = s->y2[n] * keep - am * vel * sinx(w) / r;
-        }
+        s->y1[n] *= keep;
+        s->y2[n] = s->y2[n] * keep - am * vel * sinx(w) / r;
         if (t > t60)
             t60 = t;
         n++;
     }
     s->np = (uint8_t)n;
     s->note = (int16_t)note;
-    s->tooth = (int16_t)key;
+    s->tooth = (int16_t)tooth;
     s->env = keep > 0.0f ? s->env : 0.0f;
     s->atk = 1.0f / (1.0f + (mb.song.tex == TEX_HARP ? 260.0f : 10.0f) + (float)mb.par[P_ATTACK] * 90.0f);
     s->gain = 1.0f;
@@ -202,75 +170,15 @@ static void strike(int note, int tooth, float vel, int held)
     s->left = (int32_t)(t60 * MB_RATE);
     s->held = (uint8_t)held;
     s->damping = 0;
-    s->fade = group && in_run ? RUN_FADE : 1.0f;
-    if (last) {
-        last->fade = RUN_FADE;
-        s->env = 0.0f;
-        s->atk = s->atk < 0.025f ? s->atk : 0.025f;
-    }
-}
-
-/* between a run's plucks: about 80 ms, a whole number to each step so they fall with the tune. (A Conchon mandolin box,
- * measured from a recording: 4 to 12 plucks of one note, 65 to 100 ms apart, in the treble) */
-static int32_t roll_gap(void)
-{
-    float step = 60.0f * MB_RATE / ((float)mb.song.bpm * (float)mb.song.spb);
-    int32_t k = (int32_t)(step * (12.5f / MB_RATE) + 0.5f);
-    float g = step / (float)(k < 1 ? 1 : k);
-    return g < 2400.0f ? 3400 : (int32_t)g;
-}
-
-/* how many plucks there is time for before the tune's next note: a run of 4 to 8, or one */
-#define RUN_MOST 8
-static int run_of(int note)
-{
-    float step = 60.0f * MB_RATE / ((float)mb.song.bpm * (float)mb.song.spb);
-    int i, k, n;
-    if (!mb.playing)
-        return 6;                        /* a key: no telling how long the note is */
-    for (k = 1; k < 32; k++) {
-        uint32_t w = mb.song.pins[(mb.step + k) % mb.song.len];
-        for (i = 0; w; i++, w >>= 1)
-            if ((w & 1u) && mb.song.tune[i] >= note - 7)
-                goto found;
-    }
-found:
-    n = (int)(0.7f * (float)k * step / (float)roll_gap() + 0.1f);     /* and time for the last to ring */
-    return n < 4 ? 1 : n > RUN_MOST ? RUN_MOST : n;
 }
 
 /* a pin meets a tooth, the way this texture's cylinder is made */
 static void pin_hits(int t, float vel)
 {
-    int i, note = mb.song.tune[t];
+    int note = mb.song.tune[t];
     mb.plucks[t]++;
     mb.lit |= 1u << t;
     switch (mb.song.tex) {
-    case TEX_MANDOLIN:                   /* four teeth of one pitch, plucked in turn */
-        /* the tune's long notes come as a quick run of separate plucks, and the last one rings. Short notes, chords and
-         * bass are plucked once. A new note of the tune ends the run of the one before */
-        mate[t] = (mate[t] + 1) & 3u;
-        for (i = 0; i < MB_TEETH; i++)
-            if (i != t && ((roll[i].on && mb.song.tune[i] > note + 7) ||
-                           (mb.playing && (mb.song.pins[mb.step] >> i & 1u) && mb.song.tune[i] > note)))
-                break;
-        if (note < 55 || i < MB_TEETH) {
-            roll[t].on = 0;
-            strike(note, t, vel * 0.6f, 0);      /* under the tune */
-            break;
-        }
-        for (i = 0; i < MB_TEETH; i++)
-            roll[i].on = 0;
-        i = run_of(note);
-        in_run = i > 1;
-        strike(note, t, vel, 0);
-        in_run = 0;
-        roll_in = roll_gap();
-        roll[t].n = (uint8_t)(i - 1);
-        roll[t].vel = vel * 0.84f;       /* (the first pin leads) */
-        roll[t].tone = tone;
-        roll[t].on = i > 1;
-        break;
     case TEX_PIANO:                      /* the forte comb is the treble two thirds, the piano comb the rest */
         strike(note, t, t >= 9 ? vel : vel * 0.45f, 0);
         break;
@@ -501,35 +409,6 @@ static void midi_release(void)
     sent = 0;
 }
 
-static int due(int t)                    /* is this tooth about to be pinned again anyway? Then no stroke just before it */
-{
-    int i;
-    for (i = 0; i < nlate; i++)
-        if (late[i].tooth == t)
-            return 1;
-    if (!mb.playing || mb.phase < 0xA0000000u)
-        return 0;
-    return (float)(0u - mb.phase) / (4294967296.0f * (float)mb.song.bpm * (float)mb.song.spb / 60.0f) < 0.055f &&
-           (mb.song.pins[(mb.step + 1) % mb.song.len] >> t & 1u);
-}
-
-static void rolls(void)                  /* the next tooth of the group */
-{
-    int i;
-    roll_in = roll_gap();
-    for (i = 0; i < MB_TEETH; i++)
-        if (roll[i].on && !due(i)) {
-            mate[i] = (mate[i] + 1) & 3u;
-            in_run = --roll[i].n > 0;
-            tone = roll[i].tone;
-            strike(mb.song.tune[i], i, roll[i].vel * (1.0f + 0.05f * rnd()), 0);
-            tone = 1.0f;
-            mb.plucks[i]++;
-            roll[i].on = (uint8_t)in_run;
-            in_run = 0;
-        }
-}
-
 /* where in its turn the cylinder is, -1 .. 1: no arbor is quite true, so it leans on the comb once a turn */
 static float lean(void)
 {
@@ -677,14 +556,6 @@ static void mechanism(uint32_t n)
         else if (arp_note >= 0 && was < arp_off && arp_ph >= arp_off)
             arp_quiet();
     }
-    if ((roll_in -= (int32_t)n) <= 0) {
-        if (mb.song.tex == TEX_MANDOLIN)
-            rolls();
-        else {
-            memset(roll, 0, sizeof roll);
-            roll_in = 4000;
-        }
-    }
 }
 
 /* ------------------------------------------------------------------ the sound --- */
@@ -743,7 +614,6 @@ void mb_render(float *ol, float *or_, uint32_t n)
             gr = 0.5f * (1.0f + s->pan);
             for (i = 0; i < m; i++) {
                 float x;
-                g *= s->fade;
                 e += (1.0f - e) * s->atk;
                 if (s->damping)
                     g *= damp;
@@ -815,7 +685,6 @@ void mb_render(float *ol, float *or_, uint32_t n)
 void mb_panic(void)
 {
     memset(v, 0, sizeof v);
-    memset(roll, 0, sizeof roll);
     memset(fdn, 0, sizeof fdn);
     nheld = 0;
     nlate = 0;

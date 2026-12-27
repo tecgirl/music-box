@@ -1,4 +1,4 @@
-/* Music Box v2.0.0 - tunes: loading, editing, saving, and the SysEx they travel in */
+/* Music Box v2.0.1 - tunes: loading, editing, saving, and the SysEx they travel in */
 #include "mb.h"
 #include "mb_mem.h"
 

@@ -1,4 +1,4 @@
-/* Music Box v2.0.0 - the two C library functions the core uses. The FM-1 has no C library headers: there they are
+/* Music Box v2.0.1 - the two C library functions the core uses. The FM-1 has no C library headers: there they are
  * felucca-bsp's own (chip/libc.c), and the linker finds them. */
 #pragma once
 #ifdef MB_FM1

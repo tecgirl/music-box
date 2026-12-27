@@ -1,4 +1,4 @@
-/* Music Box v2.0.0 - the 240 x 240 screen and the panel */
+/* Music Box v2.0.1 - the 240 x 240 screen and the panel */
 #include "mb.h"
 #include "mb_font.h"
 #include "mb_mem.h"
@@ -21,7 +21,7 @@ uint16_t mb_fb[240 * 240];
 #define STEELD RGB(110, 120, 132)
 
 static const char *const TEX[MB_NTEX] = {"Single Comb", "Mandolin", "Pianoforte", "Harp-Aeolian", "Zither"};
-static const char *const TEXSUB[MB_NTEX] = {"one comb, one pluck a pin", "quick runs, four teeth", "a loud comb and a soft one",
+static const char *const TEXSUB[MB_NTEX] = {"one comb, one pluck a pin", "heavier steel, long ring", "a loud comb and a soft one",
                                             "a second comb, an octave up", "a tissue roll on the teeth"};
 static const char *const PAT[MB_NPAT] = {"UP", "DOWN", "UP-DN", "RANDOM", "PLAYED"};
 static const char *const RATES[MB_NRATE] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
@@ -422,9 +422,6 @@ static void draw_box(void)
         rect(CX - 2, y, MB_TEETH * TW + 4, 1, col);
         if (s->tex == TEX_PIANO)         /* two combs: the cylinder is pinned in two parts */
             px(CX + 9 * TW - 1, y, dk);
-        if (s->tex == TEX_MANDOLIN)      /* the groups of teeth */
-            for (t = 0; t <= MB_TEETH; t += 3)
-                px(CX + t * TW, y, mix(col, dk, 5));
     }
     /* what is on it: beat lines, the seam where the tune begins, and the pins */
     for (k = (int)((PHI - 1.5f) / dth) - 1; k <= (int)((PHI + 1.5f) / dth) + 1; k++) {
@@ -454,11 +451,7 @@ static void draw_box(void)
                 continue;
             x = CX + t * TW + 1;
             y = y_on - (int)((mb_pin_hand(st, t) & 1023u) * mb.par[P_AGE] / 43000u);    /* late: still above the comb */
-            if (s->tex == TEX_MANDOLIN) {        /* a pin for each tooth of the group, one after the other */
-                rect(x - 1, y + 1, 2, 2, c);
-                rect(x + 1, y, 2, 2, c);
-                rect(x + 3, y - 1, 2, 2, c);
-            } else if (s->tex == TEX_PIANO && t < 9) {
+            if (s->tex == TEX_PIANO && t < 9) {
                 rect(x + 1, y, 2, 2, c);
             } else {
                 rect(x, y + 1, 4, h, dk);

@@ -1,4 +1,4 @@
-# Music Box v2.0.0 for the M-Vave FM-1
+# Music Box v2.0.1 for the M-Vave FM-1
 
 A cylinder music box that plays in your browser and on the FM-1 synthesizer.
 
@@ -55,7 +55,7 @@ ALGORITHM picks the texture and PRESETS picks the tune, on every page. K1 to K4 
 - **Room:** how much of a room the box is heard in.
 - **Whirr:** the tempo swings, faster and slower, around the one you set: up to 15 bpm either way, and back again every 8 seconds. It does nothing while the FM-1 follows a MIDI clock.
 - **Age:** the tone of an old box. The glassy strike softens, the octave and the twelfth fill in under each note, and the wood hums along, so it goes from a bell towards a small wooden organ. The teeth drift a little out of tune with each other, and each pin strikes a little late, loud, or soft, the same at every turn. It adds no noise. At 0 everything is new and exact. MIDI export always stays on the grid.
-- **Mandolin:** steel teeth in groups of four. The tune's long notes come as a quick run of four to eight separate plucks, then ring on. Short notes, chords, and bass are plucked once.
+- **Mandolin:** heavier steel than the single comb, with a longer ring. Each pin plucks once.
 
 ## Tunes
 

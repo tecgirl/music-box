@@ -1,4 +1,4 @@
-/* Music Box v2.0.0 - the core, tested where it runs fastest: sounds measured, tunes round-tripped, the panel played */
+/* Music Box v2.0.1 - the core, tested where it runs fastest: sounds measured, tunes round-tripped, the panel played */
 #include "../web/glue.c"
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,9 +30,12 @@ int main(void)
         OK(fabs(worst) <= 5, "texture %d: C3..B6 within %.0f cents, peaks %.2f..%.2f", x, worst, lo, hi);
         OK(lo > 0.05 && hi < 0.9, "texture %d levels", x);
     }
-    { quiet(); mb_song_load(10); mb.song.tex = TEX_MANDOLIN; mb_param(P_MECH, 0); mb_param(P_AGE, 0); uint32_t was[27]; memcpy(was, (void *)mb.plucks, sizeof was); int one = 0, some = 0, bad = 0, c[27] = {0}; mb_play(1);     /* the mandolin's long notes come in runs of 4 to 8, the rest once */
-      for (int s = 0; s < 44100 * 20 / 32; s++) { int st = mb.step; w_render(32); for (int t = 0; t < 27; t++) if (mb.plucks[t] != was[t]) { was[t] = mb.plucks[t]; if (mb.step != st && mb.song.pins[mb.step] >> t & 1u) { if (c[t] == 1) one++; else if (c[t] >= 4 && c[t] <= 8) some++; else if (c[t]) bad++; c[t] = 1; } else c[t]++; } }
-      OK(one > 10 && some > 10 && !bad, "mandolin: %d notes once, %d in runs of 4 to 8, %d otherwise", one, some, bad); }
+    for (int g = 0; g < MB_NPRESET; g++) {       /* the mandolin plucks each pin once: nothing is added */
+        quiet(); mb_song_load(g); mb.song.tex = TEX_MANDOLIN; mb_param(P_MECH, 0); mb_param(P_AGE, 0); uint32_t a = 0, b = 0, pins = 0; for (int t = 0; t < 27; t++) a += mb.plucks[t];
+        mb_play(1); for (int s = 0; s < 44100 * 20 / 32; s++) { int st = s ? mb.step : -1; w_render(32); if (mb.step != st) pins += (uint32_t)__builtin_popcount(mb.song.pins[mb.step]); }
+        for (int t = 0; t < 27; t++) b += mb.plucks[t];
+        OK(pins > 20 && b - a == pins, "mandolin, %s: %u pins, %u plucks", mb.song.name, pins, b - a);
+    }
     for (int i = 0; i < MB_NPRESET; i++) {       /* every preset plays, stays under full scale, and turns at its tempo */
         quiet(); mb_param(P_SPACE, 40); mb_song_load(i); mb_play(1);
         int n = 44100 * 30; run(n);
