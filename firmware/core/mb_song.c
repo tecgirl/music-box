@@ -1,6 +1,6 @@
-/* Music Box v1.9.3 - tunes: loading, editing, saving, and the SysEx they travel in */
+/* Music Box v1.9.5 - tunes: loading, editing, saving, and the SysEx they travel in */
 #include "mb.h"
-#include <string.h>
+#include "mb_mem.h"
 
 mb_state_t mb;
 static uint32_t clip[MB_MAXLEN];

@@ -1,7 +1,7 @@
-/* Music Box v1.9.3 - the 240 x 240 screen and the panel */
+/* Music Box v1.9.5 - the 240 x 240 screen and the panel */
 #include "mb.h"
 #include "mb_font.h"
-#include <string.h>
+#include "mb_mem.h"
 
 #if defined(MB_FM1) && !defined(PLAT_HOST)
 uint16_t mb_fb[240 * 240] __attribute__((section(".pool")));
