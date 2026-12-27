@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Music Box v2.1.0 - the screen's fonts: DM Mono (SIL OFL 1.1) as 4-bit coverage.
+"""Music Box v2.2.0 - the screen's fonts: DM Mono (SIL OFL 1.1) as 4-bit coverage.
    tools/gen_font.py web/fonts      (needs pillow, fonttools, brotli)"""
 import sys
 from pathlib import Path
@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 src = Path(sys.argv[1])
 def ttf(p):
     f = TTFont(p); f.flavor = None; b = io.BytesIO(); f.save(b); b.seek(0); return b
-out = ["/* Music Box v2.1.0 - made by tools/gen_font.py from DM Mono and Grenze Gotisch, SIL OFL 1.1 */", "#pragma once",
+out = ["/* Music Box v2.2.0 - made by tools/gen_font.py from DM Mono and Grenze Gotisch, SIL OFL 1.1 */", "#pragma once",
        "typedef struct { uint16_t at; uint8_t w, h, adv; int8_t x, y; } glyph_t;",
        "typedef struct { const glyph_t *g; const uint8_t *px; uint8_t line; } font_t;"]
 for name, file, size in (("S", 400, 11), ("M", 400, 14), ("L", 300, 26)):

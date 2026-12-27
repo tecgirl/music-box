@@ -1,4 +1,4 @@
-/* Music Box v2.1.0 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
+/* Music Box v2.2.0 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
  *
  * A tooth is a steel cantilever: a strong fundamental and a few inharmonic partials (6.27, 17.5 times it) that die at
  * once. Each partial is a two-pole resonator, struck from rest, so a note starts at zero and never clicks. Plucking a
