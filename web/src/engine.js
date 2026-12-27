@@ -1,4 +1,4 @@
-/* Music Box v1.9.2 - the core (the same C as on the FM-1) in the page.
+/* Music Box v1.9.3 - the core (the same C as on the FM-1) in the page.
    Until the first sound it runs here, silently; then its whole memory moves into an AudioWorklet and carries on there. */
 function makeCore(instance, memory) {
   const ex = instance.exports;

@@ -1,10 +1,12 @@
-# Music Box v1.9.2 for the M-Vave FM-1
+# Music Box v1.9.3 for the M-Vave FM-1
+
+**[Open the Music Box](https://tecgirl.github.io/music-box/)**: play it in the browser, and install it on an FM-1 from Chrome or Edge.
 
 A 27-tooth cylinder music box. The same C code runs in the browser and on the FM-1.
 
 ## Status
 
-- **Browser version: working and tested.** Open `web/dist/index.html`, or put that one file on any https site.
+- **Browser version: working and tested.** [Open it here](https://tecgirl.github.io/music-box/). It is one file, `web/dist/index.html`, which also works opened from your computer.
 - **FM-1 version: source complete, not yet built or run on an FM-1.** It has never been through JieLi's compiler, which was out of reach where this was written. Expect the first build to need small fixes. Nobody should install it before someone has seen that build pass.
 
 ## Build the firmware on GitHub
@@ -24,7 +26,16 @@ Check: the repository's front page should list `.github`, `firmware`, `tests`, `
 
 **If `.github` is missing,** add it by hand: choose **Add file**, then **Create new file**. Type `.github/workflows/build.yml` as the name; each `/` makes a folder. Paste in the contents of that file from the project, and commit.
 
-### 2. Let it build
+### 2. Switch on the web page (once)
+
+This puts the page at https://tecgirl.github.io/music-box/, where anyone with the link can open it.
+
+1. In the repository, open **Settings**, then **Pages** on the left.
+2. Under **Build and deployment**, set **Source** to **GitHub Actions**. There is nothing to save.
+
+From then on, every build updates the page. Until this is done, the links to it show "404".
+
+### 3. Let it build
 
 The build starts by itself each time you commit.
 
@@ -34,26 +45,22 @@ The build starts by itself each time you commit.
 
 To run it again without changing anything: **Actions**, then **build** on the left, then **Run workflow**.
 
-### 3. Download the firmware
-
-1. On the finished run's page, scroll down to **Artifacts**.
-2. Click **music-box**. It downloads as a zip. (You must be signed in to GitHub.)
-3. Unzip it. The page is `web/dist/index.html`, and the firmware is already inside it. (`firmware/build/musicbox.fwsc` is the same firmware on its own.)
-
-GitHub deletes these downloads after a while, so keep a copy.
-
 ### 4. Install it on the FM-1
+
+When the build is green, the firmware is already inside the page. There is nothing to download.
 
 **Read this first.** The FM-1 has one firmware slot and no automatic way back from an interrupted write. Have M-Vave's own `.fwsc` file ready, so you can put it back. felucca-bsp's `tools/fm1_rescue` is a recovery tool for an FM-1 that will not start (macOS).
 
-1. Open that `index.html` in Chrome or Edge, on a computer.
+1. Open [the page](https://tecgirl.github.io/music-box/) in Chrome or Edge, on a computer.
 2. Plug in the FM-1 by USB.
 3. Go to "Put it on your FM-1", tick the box, and press **Install Music Box**. There is no file to choose.
 4. Leave it plugged in, and the page open, until it says Done.
 
+**To keep a copy:** on the finished run's page, scroll down to **Artifacts** and click **music-box**. The zip has the page, with the firmware in it, at `web/dist/index.html`, and the firmware on its own at `firmware/build/musicbox.fwsc`. GitHub deletes these after a while.
+
 ### If the build fails
 
-This is likely the first time. The code has not been through the FM-1's own compiler yet.
+Expect the first build to fail: the code has not been through the FM-1's own compiler yet. The page still goes online, and says that it has no firmware in it.
 
 1. Open the failed run and click the **build** job.
 2. The step with the red cross opens by itself. Which step it is says a lot:
@@ -63,6 +70,7 @@ This is likely the first time. The code has not been through the FM-1's own comp
 | The core's tests | The music box code itself |
 | `python3 tools/build_web.py` | The browser page |
 | `sh build.sh` | The FM-1 firmware, or fetching its compiler |
+| The **page** job | Pages is not set to GitHub Actions (step 2) |
 
 3. Look for the first line that says `error`. Copy from a few lines above it to the end, and send that to whoever is fixing it.
 

@@ -1,4 +1,4 @@
-/* Music Box v1.9.2 - the page, used as a person would: node tests/web_test.js [stock.fwsc]   (needs puppeteer-core and Chrome) */
+/* Music Box v1.9.3 - the page, used as a person would: node tests/web_test.js [stock.fwsc]   (needs puppeteer-core and Chrome) */
 const pp = require("puppeteer-core"), fs = require("fs"), http = require("http"), path = require("path"), os = require("os");
 const root = path.join(__dirname, "../web/dist"), dl = fs.mkdtempSync(path.join(os.tmpdir(), "mb-"));
 let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? "ok  " : "FAIL", t); }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
