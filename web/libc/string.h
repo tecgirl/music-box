@@ -1,4 +1,4 @@
-/* Music Box v1.9.9 - all the C library the core needs in a browser */
+/* Music Box v2.0.0 - all the C library the core needs in a browser */
 #pragma once
 #include <stddef.h>
 void *memcpy(void *d, const void *s, size_t n);
