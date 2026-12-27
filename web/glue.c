@@ -1,4 +1,4 @@
-/* Music Box v1.9.6 - the core in a browser (and in the tests): the FM-1's panel, screen and storage, simulated */
+/* Music Box v1.9.7 - the core in a browser (and in the tests): the FM-1's panel, screen and storage, simulated */
 #include "../firmware/core/mb.h"
 #include <string.h>
 #define X __attribute__((used, visibility("default")))

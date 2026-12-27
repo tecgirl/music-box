@@ -1,4 +1,4 @@
-# Music Box v1.9.6 for the M-Vave FM-1
+# Music Box v1.9.7 for the M-Vave FM-1
 
 A cylinder music box that plays in your browser and on the FM-1 synthesizer.
 
@@ -16,7 +16,7 @@ A cylinder music box that plays in your browser and on the FM-1 synthesizer.
 
 ## Put it on your FM-1
 
-**This firmware is new and has not been tried on an FM-1 yet.** It replaces the firmware that is on yours. If the write is interrupted, the FM-1 may not start, and getting it back can take a recovery tool (`fm1_rescue` in [felucca-bsp](https://github.com/hugelton/felucca-bsp), for macOS). Have M-Vave's own `.fwsc` file ready first, so that you can go back.
+**This firmware is new, so expect a rough edge or two.** It replaces the firmware that is on yours. If the write is interrupted, the FM-1 may not start, and getting it back can take a recovery tool (`fm1_rescue` in [felucca-bsp](https://github.com/hugelton/felucca-bsp), for macOS). Have M-Vave's own `.fwsc` file ready first, so that you can go back.
 
 1. Open [the page](https://tecgirl.github.io/music-box/) in Chrome or Edge, on a computer.
 2. Plug in the FM-1 by USB.
@@ -52,7 +52,7 @@ ALGORITHM picks the texture and PRESETS picks the tune, on every page. K1 to K4 
 ### The sound
 
 - **Room:** how much of a room the box is heard in.
-- **Whirr:** the governor not holding the speed quite steady: a gentle warble in pitch, slow, with a flutter on it. It adds no noise.
+- **Whirr:** the tempo swings, faster and slower, around the one you set: up to 15 bpm either way, and back again every 8 seconds. It does nothing while the FM-1 follows a MIDI clock.
 - **Age:** the tone of an old box. The glassy strike softens, the octave and the twelfth fill in under each note, and the wood hums along, so it goes from a bell towards a small wooden organ. The teeth drift a little out of tune with each other, and each pin strikes a little late, loud, or soft, the same at every turn. It adds no noise. At 0 everything is new and exact. MIDI export always stays on the grid.
 - **Mandolin:** the top line is trilled smoothly, about twelve strokes a second, with a string's warmth and a small body's resonance. Chords and bass are plucked once beneath it.
 

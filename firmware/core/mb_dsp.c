@@ -1,4 +1,4 @@
-/* Music Box v1.9.6 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
+/* Music Box v1.9.7 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
  *
  * A tooth is a steel cantilever: a strong fundamental and a few inharmonic partials (6.27, 17.5 times it) that die at
  * once. Each partial is a two-pole resonator, struck from rest, so a note starts at zero and never clicks. Plucking a
@@ -50,11 +50,10 @@ static uint32_t seed = 0x1234567u;
 static int fresh;                        /* a note of this same step is being trilled already */
 static float stroke;                     /* a mandolin's pick: 0 down, 1 up */
 static float patina, soft[2], thin[2], wood_l[2], wood_b[2];     /* the old box: how old, and its wood */
-/* the warble: the sound read back through a short tape that is not drawn quite evenly */
-#define TAPE 256u
-static float tape[2][TAPE] MB_POOL;
-static uint32_t tape_w;
-static float sway_ph, flut_ph, warble;
+/* Whirr: the governor hunts, and the tempo swings to either side of the one that is set */
+#define SWING_BPM 15.0f                  /* either way, with the knob at full */
+#define SWING_S 8.0f                     /* seconds for once there and back */
+static float sway_ph;
 
 static float rnd(void)                   /* -1 .. 1 */
 {
@@ -87,14 +86,6 @@ static float swing(float x)              /* a sine, once round for each 1 of x *
     x = 6.2831853f * (x - (float)(int)x);
     return x < 3.1415927f ? sinx(x) : -sinx(x - 3.1415927f);
 }
-static float played(const float *t, float d)     /* the tape, d samples ago, between the samples by a cubic */
-{
-    uint32_t n = (uint32_t)d, i = tape_w - n;
-    float f = d - (float)n, a = t[(i + 1u) & (TAPE - 1u)], b = t[i & (TAPE - 1u)], c = t[(i - 1u) & (TAPE - 1u)], e = t[(i - 2u) & (TAPE - 1u)];
-    float c1 = 0.5f * (c - a), c2 = a - 2.5f * b + 2.0f * c - 0.5f * e, c3 = 0.5f * (e - a) + 1.5f * (b - c);
-    return ((c3 * f + c2) * f + c1) * f + b;
-}
-
 static float rootx(float x)              /* square root */
 {
     union { float f; int32_t i; } u;
@@ -586,6 +577,7 @@ void mb_play(int on)
 {
     uint32_t f = mbp_lock();
     if (on && !mb.playing) {
+        sway_ph = 0.0f;                  /* (from the set tempo, and up) */
         mb.phase = 0xFFFFFFFFu;          /* the step under the comb sounds at once */
         mb.step = (mb.step + mb.song.len - 1) % mb.song.len;
         ext_target = -(float)mb.song.spb / 24.0f;    /* the first tick after Start is step 1 itself */
@@ -599,15 +591,26 @@ void mb_play(int on)
 
 void mb_clock_tick(void) { ticks_in++; }
 
+/* the tempo this moment: the set one is the middle of the swing, so a tune takes as long as it would without it. A very
+ * slow tune swings by half its tempo at most */
+static float tempo(void)
+{
+    float b = (float)mb.song.bpm, w = SWING_BPM * (float)mb.par[P_MECH] * (1.0f / 127.0f);
+    return mb.par[P_CLOCK] ? b : b + (w > 0.5f * b ? 0.5f * b : w) * swing(sway_ph);
+}
 static uint32_t step_inc(void)           /* phase a sample */
 {
-    return (uint32_t)(4294967296.0f * (float)mb.song.bpm * (float)mb.song.spb * (1.0f / (60.0f * MB_RATE)));
+    return (uint32_t)(4294967296.0f * tempo() * (float)mb.song.spb * (1.0f / (60.0f * MB_RATE)));
 }
 
 static void mechanism(uint32_t n)
 {
     static const uint8_t RATE[MB_NRATE] = {1, 2, 3, 4, 6, 8};    /* notes a beat */
-    uint32_t inc = step_inc(), was, ar, tk = ticks_in;
+    uint32_t inc, was, ar, tk = ticks_in;
+    sway_ph += (float)n * (1.0f / (SWING_S * MB_RATE));
+    if (sway_ph >= 1.0f)
+        sway_ph -= 1.0f;
+    inc = step_inc();
     ext_since += n;
     if (tk) {                            /* the clock's tempo, and its place */
         uint32_t f = mbp_lock();
@@ -655,7 +658,7 @@ static void mechanism(uint32_t n)
         }
     }
     if (mb.par[P_ARP] && (nheld || arp_note >= 0)) {
-        ar = (uint32_t)(4294967296.0f * (float)mb.song.bpm * (float)RATE[mb.par[P_RATE]] * (1.0f / (60.0f * MB_RATE)));
+        ar = (uint32_t)(4294967296.0f * tempo() * (float)RATE[mb.par[P_RATE]] * (1.0f / (60.0f * MB_RATE)));
         arp_off = (uint32_t)mb.par[P_GATE] << 25;
         was = arp_ph;
         arp_ph += ar * n;
@@ -678,7 +681,7 @@ static void mechanism(uint32_t n)
 void mb_render(float *ol, float *or_, uint32_t n)
 {
     float space = (float)mb.par[P_SPACE] * (1.0f / 127.0f), fb = 0.55f + 0.36f * space, wet = space * space * 0.55f + space * 0.12f;
-    float mech = (float)mb.par[P_MECH] * (1.0f / 127.0f), age = (float)mb.par[P_AGE] * (1.0f / 127.0f);
+    float age = (float)mb.par[P_AGE] * (1.0f / 127.0f);
     float damp = mb.par[P_DAMP] ? 1.0f - 0.0002f - 0.000022f * (float)mb.par[P_DAMP] : 1.0f;
     uint32_t done = 0;
     while (done < n) {
@@ -776,26 +779,9 @@ void mb_render(float *ol, float *or_, uint32_t n)
             wr = (r[i] + wr * wet) * 0.55f;
             dcl = wl - dxl + 0.9985f * dcl; dxl = wl;    /* no DC, no rumble */
             dcr = wr - dxr + 0.9985f * dcr; dxr = wr;
-            {                            /* the governor does not hold the speed quite steady: a slow sway, and a flutter on it.
-                                          * Every tooth bends together, so a chord stays in tune with itself */
-                float d0, w0, w1, x0 = dcl, x1 = dcr;
-                warble += (mech - warble) * 0.0003f;
-                tape[0][tape_w & (TAPE - 1u)] = x0;
-                tape[1][tape_w & (TAPE - 1u)] = x1;
-                if (warble > 0.0005f) {
-                    sway_ph += 1.1f / MB_RATE;
-                    if (sway_ph >= 1.0f) sway_ph -= 1.0f;
-                    flut_ph += (5.6f + 0.8f * swing(sway_ph)) / MB_RATE;
-                    if (flut_ph >= 1.0f) flut_ph -= 1.0f;
-                    w0 = swing(sway_ph);
-                    w1 = swing(flut_ph);
-                    d0 = 2.0f + warble * (46.0f + 34.0f * w0 + 7.0f * w1);
-                    x0 = played(tape[0], d0) * (1.0f + warble * 0.07f * w1);
-                    x1 = played(tape[1], d0) * (1.0f + warble * 0.07f * w1);
-                }
-                tape_w++;
-                l[i] = x0;
-                r[i] = x1;
+            {
+                l[i] = dcl;
+                r[i] = dcr;
                 if (patina <= 0.001f) {  /* new: nothing left in the wood to thump when it starts to age */
                     soft[0] = soft[1] = thin[0] = thin[1] = wood_l[0] = wood_l[1] = wood_b[0] = wood_b[1] = 0.0f;
                 } else {   /* and the box round it, dried out: softer at the top, thin at the bottom, and it hums along in the middle */
@@ -829,7 +815,6 @@ void mb_panic(void)
     memset(v, 0, sizeof v);
     memset(roll, 0, sizeof roll);
     memset(fdn, 0, sizeof fdn);
-    memset(tape, 0, sizeof tape);
     nheld = 0;
     nlate = 0;
     arp_note = -1;

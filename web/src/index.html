@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Music Box for FM-1</title>
 <meta name="claude:search" content="A playable 27-tooth cylinder music box in the browser, and the firmware companion for the M-Vave FM-1 synthesizer. Click pins onto a spinning brass cylinder, pick one of five combs, tune every tooth, import and export MIDI, export WAV, and use the on-screen FM-1. Walnut, brass, and dark grey; a music box simulator and step sequencer.">
-<!-- Music Box v1.9.6 -->
+<!-- Music Box v1.9.7 -->
 <style>
 /*FONTS*/
 :root{color-scheme:light;--slate:#28292c;--deep:#191a1c;--edge:#5a5c61;--paper:#e9e7e2;--card:#f5f4f1;--line:#b8b6b1;--brass:#e3b04f;--enamel:#46d3c5;--ink:#1d1e20;--mute:#5d5b57}
@@ -44,7 +44,7 @@ input[type=range]{accent-color:var(--brass);width:100%;height:28px;margin:0}
 .tex small{font-weight:400;font-size:12px;color:var(--line)}
 .tex [aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}.tex [aria-pressed=true] small{color:var(--mute)}
 #name{font:300 16px/1.25 inherit;font-family:inherit;color:inherit;background:transparent;border:1px solid var(--edge);border-radius:8px;min-height:44px;max-width:100%;padding:11px 12px;resize:none;overflow:hidden;overflow-wrap:anywhere}
-@media(min-width:761px) and (max-width:1140px){.bar{grid-template-columns:auto repeat(3,minmax(0,1fr))}.bar>:last-child{grid-column:1;grid-row:2}}
+@media(min-width:761px) and (max-width:1239px){.bar{grid-template-columns:auto repeat(3,minmax(0,1fr))}.bar>:last-child{grid-column:1;grid-row:2}}
 @media(max-width:560px){#name{flex:1 0 100%}}
 @media(max-width:760px){.bar{grid-template-columns:1fr 1fr}.bar>:first-child{grid-column:1}.bar>:last-child{grid-column:1/-1}.tex{grid-template-columns:1fr 1fr}.tex button{border-left-width:1px;border-radius:0!important}.tex button:last-child{grid-column:1/-1}}
 </style>
@@ -59,7 +59,7 @@ input[type=range]{accent-color:var(--brass);width:100%;height:28px;margin:0}
     <label for="bpm"><span>Tempo <b id="bpmv"></b></span><input type="range" id="bpm" min="20" max="300"></label>
     <label for="len" title="Steps around the cylinder, and the seconds one turn takes"><span>Length <b id="lenv"></b></span><input type="range" id="len" min="20" max="128"></label>
     <label for="room" title="How much of a room the box is heard in"><span>Room <b id="roomv"></b></span><input type="range" id="room" min="0" max="127"></label>
-    <label for="whirr" title="The governor not holding the speed quite steady: a gentle warble"><span>Whirr <b id="whirrv"></b></span><input type="range" id="whirr" min="0" max="127"></label>
+    <label for="whirr" title="How far the tempo swings, faster and slower, either side of the one you set"><span>Whirr <b id="whirrv"></b></span><input type="range" id="whirr" min="0" max="127"></label>
     <label for="vol"><span>Volume <b id="volv"></b></span><input type="range" id="vol" min="0" max="100" value="80"></label>
     <button id="rew">Back to the start</button>
   </div>

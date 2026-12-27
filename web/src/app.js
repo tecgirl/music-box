@@ -1,4 +1,4 @@
-/* Music Box v1.9.6 - the page */
+/* Music Box v1.9.7 - the page */
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const a in p) a in e ? e[a] = p[a] : e.setAttribute(a, p[a]); e.append(...k); return e; };
 const store = { get(k) { try { return localStorage.getItem("musicbox." + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("musicbox." + k, v); } catch { /* a private window */ } } };
@@ -448,7 +448,7 @@ $("kteeth").onclick = () => tap(6); $("ksynth").onclick = () => tap(2); $("karp"
 const SL = [["Decay", 0], ["Brightness", 1], ["Age", 17], ["Attack", 15], ["Damper", 10], ["Detune", 16], ["Arp gate", 9]];
 SL.forEach(([n, id]) => { const b = el("b"), i = el("input", { type: "range", min: 0, max: 127, id: "p" + id }); i.oninput = () => { sx(6, id, +i.value); b.textContent = Math.round(i.value / 1.27); }; $("sliders").append(el("label", { className: "sl", htmlFor: "p" + id }, el("span", {}, n + " ", b), i)); });
 $("room").oninput = (e) => sx(6, 2, +e.target.value); $("whirr").oninput = (e) => sx(6, 3, +e.target.value);
-function showPar() { if (!$("room").matches(":active")) $("room").value = par[2]; $("roomv").textContent = Math.round(par[2] / 1.27); if (!$("whirr").matches(":active")) $("whirr").value = par[3]; $("whirrv").textContent = Math.round(par[3] / 1.27); for (const [, id] of SL) { const i = $("p" + id); if (document.activeElement !== i || !i.matches(":active")) i.value = par[id]; i.parentNode.querySelector("b").textContent = Math.round(par[id] / 1.27); } }
+function showPar() { if (!$("room").matches(":active")) $("room").value = par[2]; $("roomv").textContent = Math.round(par[2] / 1.27); if (!$("whirr").matches(":active")) $("whirr").value = par[3]; $("whirrv").textContent = `±${Math.floor((par[3] * 15 + 63) / 127)} bpm`; for (const [, id] of SL) { const i = $("p" + id); if (document.activeElement !== i || !i.matches(":active")) i.value = par[id]; i.parentNode.querySelector("b").textContent = Math.round(par[id] / 1.27); } }
 
 /* ---------------------------------------------------------------- transport, textures, lists --- */
 $("play").onclick = async () => { const on = !(st && st[2]); await Engine.start(); sx(7, on ? 1 : 0); };

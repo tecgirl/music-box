@@ -1,4 +1,4 @@
-/* Music Box v1.9.6 - a tune: its SysEx form, MIDI files in and out, WAV */
+/* Music Box v1.9.7 - a tune: its SysEx form, MIDI files in and out, WAV */
 const TEETH = 27, LO = 48, HI = 95, MIN_LEN = 20, MAX_LEN = 128, NAME = 39;
 const NOTE = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const noteName = (n) => NOTE[n % 12] + (Math.floor(n / 12) - 1);
@@ -146,15 +146,22 @@ function wavFile(l, r, rate) {
 async function renderSong(core, frame, par, turns, onPct) {
   core.do({ t: "sx", d: frame });
   par.forEach((v, i) => core.do({ t: "sx", d: Uint8Array.from([...HEAD, 6, i, i === 4 || i === 12 || i === 13 ? 0 : v]) }));   /* no arpeggio, MIDI out or MIDI clock */
-  const s = readSong(frame), len = Math.round(turns * s.len * 60 * 44100 / (s.bpm * s.spb)), all = len + 44100 * 4;
-  const L = new Float32Array(all), R = new Float32Array(all);
+  /* it stops where the cylinder has come round, not by the clock: Whirr and Age do not turn it evenly */
+  const s = readSong(frame), most = Math.round(turns * s.len * 60 * 44100 / (s.bpm * s.spb) * 1.1) + 44100 * 6, TAIL = 44100 * 4;
+  const L = new Float32Array(most + TAIL), R = new Float32Array(most + TAIL);
+  let end = most, step = -1, gone = -1, i = 0, tick = 0;
   core.do({ t: "sx", d: Uint8Array.from([...HEAD, 7, 1]) });
-  for (let i = 0; i < all;) {
-    if (i === len) core.do({ t: "sx", d: Uint8Array.from([...HEAD, 7, 0]) });
-    const n = Math.min(256, (i < len ? len : all) - i), [l, r] = core.render(n);
+  while (i < end + TAIL) {
+    const on = end === most && i < most, n = Math.min(on ? 32 : 256, (on ? most : end + TAIL) - i), [l, r] = core.render(n);
     L.set(l, i); R.set(r, i); i += n;
-    if (i % 65536 < 256) { onPct(i / all); await new Promise((ok) => setTimeout(ok)); }
+    if (on) {
+      const at = new Int32Array(core.ex.memory.buffer, core.ex.w_state(), 2);
+      if (at[0] !== step) { step = at[0]; gone++; }
+      if (i >= most || (gone >= turns * s.len - 1 && at[1] > 0.9 * 2 ** 31)) { end = i; core.do({ t: "sx", d: Uint8Array.from([...HEAD, 7, 0]) }); }
+    }
+    if (i > tick) { tick = i + 65536; onPct(Math.min(1, i / (end + (end === most ? 0 : TAIL)))); await new Promise((ok) => setTimeout(ok)); }
   }
-  for (let i = all - 22050; i < all; i++) { const k = (all - i) / 22050; L[i] *= k; R[i] *= k; }
-  return wavFile(L, R, 44100);
+  const all = end + TAIL;
+  for (let k = all - 22050; k < all; k++) { const f = (all - k) / 22050; L[k] *= f; R[k] *= f; }
+  return wavFile(L.subarray(0, all), R.subarray(0, all), 44100);
 }

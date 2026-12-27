@@ -1,4 +1,4 @@
-/* Music Box v1.9.6 - the 240 x 240 screen and the panel */
+/* Music Box v1.9.7 - the 240 x 240 screen and the panel */
 #include "mb.h"
 #include "mb_font.h"
 #include "mb_mem.h"
@@ -206,6 +206,13 @@ static void knob_n(int i, const char *label, int v)
     knob(i, label, num(t, v));
 }
 static void knob_pct(int i, const char *label, int v) { knob_n(i, label, (v * 100 + 63) / 127); }
+
+static void knob_whirr(void)             /* the tempo's swing, in beats a minute */
+{
+    char t[16] = "+/-", d[12];
+    cat(t, num(d, (mb.par[P_MECH] * 15 + 63) / 127));
+    knob(3, "WHIRR", t);
+}
 
 /* ------------------------------------------------------------------ the box --- */
 #define CX 56
@@ -780,7 +787,7 @@ static void page_draw(void)
         knob_pct(0, "DECAY", mb.par[P_DECAY]);
         knob_pct(1, "BRIGHT", mb.par[P_BRIGHT]);
         knob_pct(2, "AGE", mb.par[P_AGE]);
-        knob_pct(3, "WHIRR", mb.par[P_MECH]);
+        knob_whirr();
         break;
     case PG_SYNTH:
         draw_synth(0);
@@ -825,7 +832,7 @@ static void page_draw(void)
             knob_n(0, "TEMPO", mb.song.bpm);
             knob_n(1, "LENGTH", mb.song.len);
             knob_pct(2, "ROOM", mb.par[P_SPACE]);
-            knob_pct(3, "WHIRR", mb.par[P_MECH]);
+            knob_whirr();
         }
     }
 }

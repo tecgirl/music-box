@@ -1,4 +1,4 @@
-/* Music Box v1.9.6 - the core, tested where it runs fastest: sounds measured, tunes round-tripped, the panel played */
+/* Music Box v1.9.7 - the core, tested where it runs fastest: sounds measured, tunes round-tripped, the panel played */
 #include "../web/glue.c"
 #include <stdio.h>
 #include <stdlib.h>
@@ -100,6 +100,10 @@ int main(void)
     { extern uint8_t lid_state(int); quiet(); mb_song_load(0); static const int T[5] = {0, 1450, 1750, 2050, 2600}; lid_state(0); int open = 1; for (int i = 0; i < 5; i++) { w_input(now + (i ? T[i] - T[i - 1] : 0)); w_draw(); char f[40]; sprintf(f, "/tmp/mb/lid%d.ppm", i); shot(f); open = lid_state(-1); if (i < 4) OK(open == 1, "lid at %d ms: opening", T[i]); } OK(open == 2, "and open"); lid_state(0); w_draw(); w_enc(MBE_K2, 0); w_btn(1u << MBB_OCTUP); w_input(now += 20); w_btn(0); w_input(now += 20); OK(lid_state(-1) == 2, "any key opens it"); }
     /* neither Whirr nor Age makes a sound of its own; Age changes the tone: less of the strike, more of the octave */
     { mb_panic(); mb_dsp_init(); for (int i = 0; i < 300; i++) mb_render(L, R, 1024); mb_song_load(0); memset(mb.song.pins, 0, sizeof mb.song.pins); mb.par[P_AGE] = 127; mb.par[P_MECH] = 127; mb_play(1); float q = 0; for (int i = 0; i < 200; i++) { mb_render(L, R, 1024); for (int k = 0; k < 1024; k++) q = fmaxf(q, fabsf(L[k])); } OK(q < 1e-6f, "Whirr and Age at full on an empty cylinder: silence (%g)", q); quiet(); }
+    /* Whirr swings the tempo 15 to either side of the set one, which stays the middle; not under a MIDI clock */
+    for (int c = 0; c < 4; c++) { quiet(); mb_song_load(0); mb.song.bpm = 120; mb.song.spb = 4; mb_param(P_MECH, c == 0 ? 0 : c == 1 ? 127 : 64); if (c == 3) mb.song.bpm = 20, mb_param(P_MECH, 127); mb_play(1); double lo = 999, hi = 0, last = 0; int st = mb.step, n = 0, N = 44100 * 40 / 32; double steps = 0;
+      double sm = 0; int win = 44100 / 32 / 2; static double cum[70000]; for (int i = 0; i < N; i++) { mb_render(L, R, 32); if (mb.step != st) { st = mb.step; n++; } cum[i] = n + mb.phase / 4294967296.0; if (i >= win) { sm = (cum[i] - cum[i - win]) / mb.song.spb * 60 / (win * 32 / 44100.0); if (i > win + 50) { lo = fmin(lo, sm); hi = fmax(hi, sm); } } } steps = cum[N - 1] - cum[0]; last = steps / mb.song.spb * 60 / 40;
+      double w = c == 0 ? 0 : c == 1 ? 15 : c == 2 ? 7.56 : 10, b = c == 3 ? 20 : 120; OK(fabs(lo - (b - w)) < 0.6 && fabs(hi - (b + w)) < 0.6 && fabs(last - b) < 0.5, "Whirr, set to %.0f: %.1f to %.1f bpm, %.1f on average", b, lo, hi, last); }
     /* a monkey at the panel, with the addresses watched */
     for (int i = 0; i < 200000; i++) { w_btn((uint32_t)rand() & (uint32_t)rand() & 0x3FFF); w_keys((uint32_t)rand() & (uint32_t)rand() & (uint32_t)rand() & 0x7FFFFFF); w_enc(rand() % 7, rand() % 9 - 4); w_input(now += 17); if (i % 50 == 0) { w_draw(); w_render(256); for (int k = 0; k < 256; k++) if (!(fabsf(L[k]) < 1.0f)) { OK(0, "sound out of range %f", (double)L[k]); return 1; } } sx_n = md_n = 0; }
     OK(mb_song_ok(&mb.song), "200000 random gestures");
