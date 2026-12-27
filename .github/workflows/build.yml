@@ -1,0 +1,27 @@
+# Music Box v1.9.0 - tests the core, builds the page and the FM-1 package on GitHub's computers.
+# Actions > build > the newest run > Artifacts: music-box holds firmware/build/musicbox.fwsc and web/dist/index.html.
+name: build
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pillow==12.0.0 ziglang==0.17.0
+      - name: The core's tests
+        run: |
+          mkdir -p /tmp/mb
+          gcc -DMB_TEST -O2 -fsanitize=address,undefined -o /tmp/mb/t tests/test_core.c firmware/core/*.c -lm
+          /tmp/mb/t
+      - run: python3 tools/build_web.py
+      - run: sh build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: music-box
+          path: |
+            firmware/build/*.fwsc
+            web/dist/index.html
