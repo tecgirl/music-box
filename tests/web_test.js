@@ -1,4 +1,4 @@
-/* Music Box v1.9.8 - the page, used as a person would: node tests/web_test.js [stock.fwsc]   (needs puppeteer-core and Chrome) */
+/* Music Box v1.9.9 - the page, used as a person would: node tests/web_test.js [stock.fwsc]   (needs puppeteer-core and Chrome) */
 const pp = require("puppeteer-core"), fs = require("fs"), http = require("http"), path = require("path"), os = require("os");
 const root = path.join(__dirname, "../web/dist"), dl = fs.mkdtempSync(path.join(os.tmpdir(), "mb-"));
 let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? "ok  " : "FAIL", t); }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,6 +14,7 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? "ok  " : "FAI
   const txt = (s) => p.$eval(s, (e) => e.textContent), count = (s) => s.pins.reduce((a, w) => a + w.toString(2).replace(/0/g, "").length, 0);
   let s0 = await draft(); ok(s0.name === "Fur Elise" && count(s0) === 110, "opens on Für Elise"); ok(!/\*/.test(await txt("#save")), "and it is not marked as changed");
   { const v = fs.readFileSync(path.join(__dirname, "../firmware/core/mb.h"), "utf8").match(/MB_VERSION "([^"]+)"/)[1]; ok(await txt("#ver") === "v" + v, "the page shows the firmware's own version, " + await txt("#ver")); }
+  ok(await p.$eval(".by", (e) => e.textContent.trim()) === "Made with <3 by tecgirl" && await p.$eval(".by a", (e) => e.href) === "https://tecgirl.me/", "the byline, and its link");
   /* the lid: a click opens it, and pins nothing; then it is out of the way */
   await p.click("#cyl"); await wait(200); ok(!/\*/.test(await txt("#save")) && count(await draft()) === 110, "a click on the shut lid opens it, and adds no pin");
   { await p.click("#presets li:nth-child(7) button"); await wait(300); const f = await p.$eval("#name", (e) => [e.value, e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight]); ok(f[0] === "Dance of the Sugar Plum Fairy" && f[1], "the longest name shows whole"); await p.click("#presets li:nth-child(1) button"); await wait(300); await p.evaluate(() => scrollTo(0, 0)); }

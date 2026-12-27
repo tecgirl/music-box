@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Music Box for FM-1</title>
 <meta name="claude:search" content="A playable 27-tooth cylinder music box in the browser, and the firmware companion for the M-Vave FM-1 synthesizer. Click pins onto a spinning brass cylinder, pick one of five combs, tune every tooth, import and export MIDI, export WAV, and use the on-screen FM-1. Walnut, brass, and dark grey; a music box simulator and step sequencer.">
-<!-- Music Box v1.9.8 -->
+<!-- Music Box v1.9.9 -->
 <style>
 /*FONTS*/
 :root{color-scheme:light;--slate:#28292c;--deep:#191a1c;--edge:#5a5c61;--paper:#e9e7e2;--card:#f5f4f1;--line:#b8b6b1;--brass:#e3b04f;--enamel:#46d3c5;--ink:#1d1e20;--mute:#5d5b57}
@@ -179,6 +179,11 @@ dialog h2{font-size:32px;margin-bottom:12px}dialog label{display:grid;gap:3px;fo
       <div class="row"><label class="file" for="fw">Choose M-Vave’s file</label><input class="vh" type="file" id="fw" accept=".fwsc"><button id="fwmine" hidden>Use Music Box instead</button></div></details></div>
 </div></section>
 </main>
+<style>
+.by{background:var(--slate);color:var(--line);text-align:center;padding-block:26px}
+.by a{color:var(--paper);text-decoration-color:var(--brass);text-underline-offset:4px;display:inline-block;padding:10px 2px}.by a:hover{color:var(--brass)}
+</style>
+<footer class="by"><div class="in">Made with <span role="img" aria-label="love">&lt;3</span> by <a href="https://tecgirl.me" target="_blank" rel="noopener">tecgirl</a></div></footer>
 
 <dialog id="mdlg" aria-labelledby="mh"><h2 id="mh">Arrange for 27 teeth</h2>
   <label for="mname">Name<input type="text" id="mname" maxlength="39"></label>
