@@ -1,4 +1,4 @@
-# Music Box v1.9.7 for the M-Vave FM-1
+# Music Box v1.9.8 for the M-Vave FM-1
 
 A cylinder music box that plays in your browser and on the FM-1 synthesizer.
 
@@ -47,6 +47,7 @@ ALGORITHM picks the texture and PRESETS picks the tune, on every page. K1 to K4 
 - **Record:** REC, then play along. In the synth or arpeggiator, a note that no tooth has retunes a tooth the tune is not using.
 - **New tune:** SEQ, then SEL. **SAVE** keeps it in one of 24 places. A save silences the sound for a moment.
 - **Arpeggiator:** ARP turns it on, and off again from its own page. SEL latches the chord.
+- **Version:** on the lid as it opens, and at the top of the LFO page. The web page shows its own beside the title.
 - **Bluetooth speaker:** LFO, SEL to look, SELECT to choose, REC to connect. Expect a delay of 150 to 300 ms.
 
 ### The sound

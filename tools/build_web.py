@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Music Box v1.9.7 - builds web/dist/index.html: one file with the core as WebAssembly in it.
+"""Music Box v1.9.8 - builds web/dist/index.html: one file with the core as WebAssembly in it.
    --firmware musicbox.fwsc puts the FM-1 package in the page too, so that it installs with one button.
    Needs Zig: `pip install ziglang==0.17.0` or ZIG=/path/to/zig."""
 import argparse, base64, os, re, subprocess, tempfile
@@ -34,10 +34,11 @@ carried = f'<script type="application/octet-stream" id="firmware">{base64.b64enc
 scripts = carried + f'<script type="application/octet-stream" id="wasm">{base64.b64encode(wasm).decode()}</script>\n<script>\n{{\n' + "\n".join(js) + "\n}\n</script>"
 face = lambda n, w, f: f'@font-face{{font-family:"{n}";font-weight:{w};font-display:swap;src:url(data:font/woff2;base64,{base64.b64encode((R / "web/fonts" / f).read_bytes()).decode()}) format("woff2")}}'
 fonts = "\n".join([face("DM Mono", 300, "dm-mono-latin-300-normal.woff2"), face("DM Mono", 400, "dm-mono-latin-400-normal.woff2"), face("DM Mono", 500, "dm-mono-latin-500-normal.woff2"), face("Grenze Gotisch", 600, "grenze-gotisch-latin-600-normal.woff2")])
-html = src("index.html").replace("/*FONTS*/", fonts).replace("/*SCRIPTS*/", scripts)
+version = re.search(r'#define MB_VERSION "([^"]+)"', (R / "firmware/core/mb.h").read_text())[1]      # one number for the page and the firmware
+html = src("index.html").replace("/*VERSION*/", version).replace("/*FONTS*/", fonts).replace("/*SCRIPTS*/", scripts)
 a.out.parent.mkdir(exist_ok=True)
 a.out.write_text(html)
 for f in sorted((R / "firmware/web/words").glob("*.json")):      # the screen reader's words, beside the page: an FM-1 gives the link to its own, so none is ever removed
     (a.out.parent / "words").mkdir(exist_ok=True)
     (a.out.parent / "words" / f.name).write_bytes(f.read_bytes())
-print(f"{a.out.name}: {len(html) // 1024} KB, core {len(wasm) // 1024} KB, " + (f"with the firmware, {len(firmware) // 1024} KB" if firmware else "no firmware in it"))
+print(f"{a.out.name}: v{version}, {len(html) // 1024} KB, core {len(wasm) // 1024} KB, " + (f"with the firmware, {len(firmware) // 1024} KB" if firmware else "no firmware in it"))

@@ -1,10 +1,13 @@
-/* Music Box v1.9.7 - the app's half of the contract with fm1-base (SPDX-License-Identifier: MPL-2.0) */
+/* Music Box v1.9.8 - the app's half of the contract with fm1-base (SPDX-License-Identifier: MPL-2.0) */
 #pragma once
 #include <stdint.h>
 #include "plat.h"
 #include "mb.h"
 
 #define APP_NAME "MUSIC BOX"
+#ifndef APP_VERSION                      /* (a release build passes its own) */
+#define APP_VERSION MB_VERSION
+#endif
 #define APP_SPLASH_RGB RGB(236, 184, 84)
 #define APP_BLOCK 256u                   /* 5.8 ms */
 #define APP_CANVAS_PX (240u * 48u)       /* the core keeps a whole frame; the platform's own screens fit in strips */

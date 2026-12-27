@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Music Box for FM-1</title>
 <meta name="claude:search" content="A playable 27-tooth cylinder music box in the browser, and the firmware companion for the M-Vave FM-1 synthesizer. Click pins onto a spinning brass cylinder, pick one of five combs, tune every tooth, import and export MIDI, export WAV, and use the on-screen FM-1. Walnut, brass, and dark grey; a music box simulator and step sequencer.">
-<!-- Music Box v1.9.7 -->
+<!-- Music Box v1.9.8 -->
 <style>
 /*FONTS*/
 :root{color-scheme:light;--slate:#28292c;--deep:#191a1c;--edge:#5a5c61;--paper:#e9e7e2;--card:#f5f4f1;--line:#b8b6b1;--brass:#e3b04f;--enamel:#46d3c5;--ink:#1d1e20;--mute:#5d5b57}
@@ -31,7 +31,7 @@ input[type=range]{accent-color:var(--brass);width:100%;height:28px;margin:0}
 <style>
 .stage{background:var(--slate);color:var(--paper)}
 .stage header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:18px 10px}
-.stage h1{font-size:46px}
+.stage h1{font-size:46px}.stage h1 small{font:300 13px "DM Mono",monospace;color:var(--line);letter-spacing:0;margin-left:4px;white-space:nowrap}
 .box{position:relative}
 #cyl{display:block;width:100%;height:clamp(340px,47vw,560px);cursor:crosshair;touch-action:pan-y;border-radius:12px}
 #tip{position:absolute;pointer-events:none;background:var(--deep);padding:3px 9px;border-radius:6px;font-size:13px;white-space:nowrap}
@@ -50,7 +50,7 @@ input[type=range]{accent-color:var(--brass);width:100%;height:28px;margin:0}
 </style>
 <main>
 <section class="stage" aria-label="The music box"><div class="in">
-  <header><h1>Music Box</h1>
+  <header><h1>Music Box <small id="ver">v/*VERSION*/</small></h1>
     <div class="row"><label class="vh" for="name">Tune name</label><textarea id="name" rows="1" maxlength="39" autocomplete="off" spellcheck="false"></textarea>
       <button id="save">Save</button><button id="fresh">New tune</button></div></header>
   <div class="box"><canvas id="cyl" role="img" aria-label="The cylinder, turning over a comb of 27 teeth. Click it to add or remove a pin; the grid below does the same from the keyboard."></canvas><div id="tip" hidden></div></div>

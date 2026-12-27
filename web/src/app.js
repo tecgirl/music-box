@@ -1,4 +1,4 @@
-/* Music Box v1.9.7 - the page */
+/* Music Box v1.9.8 - the page */
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const a in p) a in e ? e[a] = p[a] : e.setAttribute(a, p[a]); e.append(...k); return e; };
 const store = { get(k) { try { return localStorage.getItem("musicbox." + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("musicbox." + k, v); } catch { /* a private window */ } } };
@@ -200,7 +200,7 @@ function buildLid() {
   ["#f6dc98", "#c48f39", "#f0cd80", "#a87429", "#e2b55c"].forEach((x, i) => brass.addColorStop(i / 4, x));
   c.lineWidth = 2.5; c.strokeStyle = "rgb(10 5 2/.6)"; c.beginPath(); c.roundRect(q + 1, q + 1.5, W - 2 * q, H - 2 * q, 8); c.stroke(); c.strokeStyle = brass; c.beginPath(); c.roundRect(q, q, W - 2 * q, H - 2 * q, 8); c.stroke();
   c.lineWidth = 1; c.beginPath(); c.roundRect(q + 7, q + 7, W - 2 * q - 14, H - 2 * q - 14, 5); c.stroke();
-  const fs = Math.min(H * .30, W * .19); c.font = `600 ${fs}px "Grenze Gotisch", serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "rgb(10 5 2/.7)"; c.fillText("Music Box", W / 2 + 2, H * .47 + 2.5); c.fillStyle = brass; c.fillText("Music Box", W / 2, H * .47);
+  const fs = Math.min(H * .30, W * .19); c.font = `600 ${fs}px "Grenze Gotisch", serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "rgb(10 5 2/.7)"; c.fillText("Music Box", W / 2 + 2, H * .47 + 2.5); c.fillStyle = brass; c.fillText("Music Box", W / 2, H * .47); c.font = `300 ${Math.max(11, fs * .13)}px "DM Mono", monospace`; c.fillStyle = "rgb(10 5 2/.7)"; c.fillText($("ver").textContent, W / 2 + 1, H * .47 + fs * .62 + 1); c.fillStyle = "#f6dc98"; c.fillText($("ver").textContent, W / 2, H * .47 + fs * .62);
   const y = H * .84, r = H * .032; c.fillStyle = "rgb(10 5 2/.5)"; c.beginPath(); c.arc(W / 2 + 1.5, y + 2, r, 0, 7); c.fill(); c.fillStyle = brass; c.beginPath(); c.arc(W / 2, y, r, 0, 7); c.fill(); c.fillStyle = "#1a0d05"; c.beginPath(); c.arc(W / 2, y - r * .2, r * .28, 0, 7); c.fill(); c.fillRect(W / 2 - r * .11, y - r * .1, r * .22, r * .66);
 }
 function drawLid() {
@@ -573,7 +573,7 @@ let own = null;
 (async () => {
   const b = $("firmware"); let why = "";
   if (b) try { own = pkg = await open(unb64(b.textContent.trim())); } catch (err) { why = err.message || String(err); }
-  $("fwis").textContent = own ? "The firmware is already in this page. Plug the FM-1 into this computer by USB, open this page in Chrome or Edge, and press Install. It replaces the firmware on the FM-1."
+  $("fwis").textContent = own ? `Music Box ${$("ver").textContent} is already in this page. Plug the FM-1 into this computer by USB, open this page in Chrome or Edge, and press Install. It replaces the firmware on the FM-1.`
     : b ? "The firmware in this page is damaged, so it will not be installed. Get the page again. " + why
     : "This copy of the page has no firmware in it yet. The page that comes out of a finished GitHub build has it inside, ready to install.";
   ready();

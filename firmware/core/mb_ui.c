@@ -1,4 +1,4 @@
-/* Music Box v1.9.7 - the 240 x 240 screen and the panel */
+/* Music Box v1.9.8 - the 240 x 240 screen and the panel */
 #include "mb.h"
 #include "mb_font.h"
 #include "mb_mem.h"
@@ -678,6 +678,23 @@ static uint32_t inlay(int x, int y)      /* the name, 0 .. 15 */
     n = (uint32_t)y * LOGO_W + (uint32_t)x;
     return n & 1u ? LOGO[n >> 1] & 15u : LOGO[n >> 1] >> 4;
 }
+static uint32_t inlay_version(int x, int y)     /* and the version under it, in the small face, 0 .. 15 */
+{
+    static const char V[] = "v" MB_VERSION;
+    const glyph_t *g;
+    int i = x / 7;                       /* the small face is 7 wide */
+    uint32_t n;
+    if (x < 0 || y < 0 || y >= 16 || i >= (int)sizeof V - 1)
+        return 0;
+    g = &F_S.g[V[i] - 32];
+    x -= i * 7 + g->x;
+    y -= g->y;
+    if ((unsigned)x >= g->w || (unsigned)y >= g->h)
+        return 0;
+    n = (uint32_t)y * g->w + (uint32_t)x;
+    n = n & 1u ? F_S.px[g->at + (n >> 1)] & 15u : (uint32_t)F_S.px[g->at + (n >> 1)] >> 4;
+    return n;
+}
 static uint16_t lid_px(int u, int v)     /* the top of the lid, 240 x 240: walnut, a line of brass, the name, a lock */
 {
     uint16_t c = ring[(v * 5 + bend[u] + v * lean[u] / 64 + 90) & 255];
@@ -695,6 +712,10 @@ static uint16_t lid_px(int u, int v)     /* the top of the lid, 240 x 240: walnu
         c = mix(c, RGB(16, 8, 4), k * 10u / 15u);
     if ((k = inlay(x, y)) != 0)
         c = mix(c, y * 3 < LOGO_H ? RGB(250, 218, 146) : y * 3 < 2 * LOGO_H ? RGB(226, 178, 90) : RGB(188, 138, 58), k + (k >> 3));
+    x = u - (240 - 7 * ((int)sizeof MB_VERSION)) / 2;
+    y = v - 144;
+    if ((k = inlay_version(x, y)) != 0)
+        c = mix(c, RGB(226, 178, 90), k + (k >> 3));
     x = u - 120;
     y = v - 206;
     if (x * x + y * y < 82) {
