@@ -1,0 +1,10 @@
+{
+  "what": "A cylinder music box for the FM-1. Sixteen tunes come pinned and ready to play, with five combs from single to zither. Pin your own tunes from the keys, tune all 27 teeth, copy phrases, or play the comb as a synth or an arpeggiator. It plays in the browser too.",
+  "author": "tecgirl",
+  "kinds": ["synth"],
+  "play": "https://tecgirl.github.io/music-box/",
+  "image": "card.png",
+  "color": "#46D3C5",
+  "sounds": "none",
+  "verify": "hub-79fde453"
+}
