@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Box for FM-1</title>
+<meta name="claude:search" content="A playable 27-tooth cylinder music box in the browser, and the firmware companion for the M-Vave FM-1 synthesizer. Click pins onto a spinning brass cylinder, pick one of five combs, tune every tooth, import and export MIDI, export WAV, and use the on-screen FM-1. Walnut, brass, and dark grey; a music box simulator and step sequencer.">
+<!-- Music Box v1.9.0 -->
+<style>
+/*FONTS*/
+:root{color-scheme:light;--slate:#28292c;--deep:#191a1c;--edge:#5a5c61;--paper:#e9e7e2;--card:#f5f4f1;--line:#b8b6b1;--brass:#e3b04f;--enamel:#46d3c5;--ink:#1d1e20;--mute:#5d5b57}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:300 14px/1.55 "DM Mono",ui-monospace,Menlo,monospace;overflow-x:clip}
+h1,h2{font-family:"Grenze Gotisch","Palatino Linotype",serif;font-weight:600;line-height:1.02;margin:0;text-wrap:balance}
+h2{font-size:38px}p{margin:0;max-width:66ch;text-wrap:pretty}
+.in{max-width:1240px;margin:auto;padding-inline:clamp(16px,3vw,32px)}
+button,select,input[type=text],input[type=number],.file{font-family:inherit;font-size:14px;font-weight:300;line-height:1.25;color:inherit;min-height:44px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);background:transparent;padding:8px 14px}
+button,.file{cursor:pointer}.file{display:inline-flex;align-items:center}button:hover,.file:hover{background:color-mix(in srgb,currentColor 10%,transparent)}button:disabled{opacity:.4;cursor:default}
+select option{color:var(--ink);background:var(--card)}
+:focus-visible{outline:3px solid var(--enamel);outline-offset:2px}
+input[type=range]{accent-color:var(--brass);width:100%;height:28px;margin:0}
+.fill{background:var(--slate);color:var(--paper);border-color:var(--slate)}.fill:hover{background:var(--deep)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row,label{position:relative}.vh{position:absolute;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.stage{background:var(--slate);color:var(--paper)}
+.stage header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:18px 10px}
+.stage h1{font-size:46px}
+.box{position:relative}
+#cyl{display:block;width:100%;height:clamp(340px,47vw,560px);cursor:crosshair;touch-action:pan-y;border-radius:12px}
+#tip{position:absolute;pointer-events:none;background:var(--deep);padding:3px 9px;border-radius:6px;font-size:13px;white-space:nowrap}
+.bar{display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr)) auto;gap:10px 22px;align-items:end;padding-block:14px 8px}
+.bar label,.sl{display:grid;font-size:14px}.bar b,.sl b{font-weight:400;font-variant-numeric:tabular-nums;float:right}
+#play{background:var(--brass);color:var(--deep);border:0;font-size:16px;min-width:128px;min-height:56px;border-radius:28px}#play:hover{background:#f2c670}
+.tex{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding-bottom:28px}
+.tex button{border-radius:0;border-color:var(--edge);border-left-width:0;text-align:left;padding:10px 14px;display:grid;gap:2px;align-content:start}
+.tex button:first-child{border-left-width:1px;border-radius:10px 0 0 10px}.tex button:last-child{border-radius:0 10px 10px 0}
+.tex small{font-weight:400;font-size:12px;color:var(--line)}
+.tex [aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}.tex [aria-pressed=true] small{color:var(--mute)}
+#name{font:300 16px/1.25 inherit;font-family:inherit;color:inherit;background:transparent;border:1px solid var(--edge);border-radius:8px;min-height:44px;max-width:100%;padding:11px 12px;resize:none;overflow:hidden;overflow-wrap:anywhere}
+@media(min-width:761px) and (max-width:1140px){.bar{grid-template-columns:auto repeat(3,minmax(0,1fr))}.bar>:last-child{grid-column:1;grid-row:2}}
+@media(max-width:560px){#name{flex:1 0 100%}}
+@media(max-width:760px){.bar{grid-template-columns:1fr 1fr}.bar>:first-child{grid-column:1}.bar>:last-child{grid-column:1/-1}.tex{grid-template-columns:1fr 1fr}.tex button{border-left-width:1px;border-radius:0!important}.tex button:last-child{grid-column:1/-1}}
+</style>
+<main>
+<section class="stage" aria-label="The music box"><div class="in">
+  <header><h1>Music Box</h1>
+    <div class="row"><label class="vh" for="name">Tune name</label><textarea id="name" rows="1" maxlength="39" autocomplete="off" spellcheck="false"></textarea>
+      <button id="save">Save</button><button id="fresh">New tune</button></div></header>
+  <div class="box"><canvas id="cyl" role="img" aria-label="The cylinder, turning over a comb of 27 teeth. Click it to add or remove a pin; the grid below does the same from the keyboard."></canvas><div id="tip" hidden></div></div>
+  <div class="bar">
+    <button id="play">Play</button>
+    <label for="bpm"><span>Tempo <b id="bpmv"></b></span><input type="range" id="bpm" min="20" max="300"></label>
+    <label for="len" title="Steps around the cylinder, and the seconds one turn takes"><span>Length <b id="lenv"></b></span><input type="range" id="len" min="20" max="128"></label>
+    <label for="room" title="How much of a room the box is heard in"><span>Room <b id="roomv"></b></span><input type="range" id="room" min="0" max="127"></label>
+    <label for="whirr" title="The governor not holding the speed quite steady: a gentle warble"><span>Whirr <b id="whirrv"></b></span><input type="range" id="whirr" min="0" max="127"></label>
+    <label for="vol"><span>Volume <b id="volv"></b></span><input type="range" id="vol" min="0" max="100" value="80"></label>
+    <button id="rew">Back to the start</button>
+  </div>
+  <div class="tex" id="tex" role="group" aria-label="Texture"></div>
+</div></section>
+
+<style>
+.compose{background:var(--card);padding-block:34px 38px}
+.compose .head{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:end;margin-bottom:14px}
+.gridwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#faf9f7}
+#grid{display:block;touch-action:pan-x pan-y}
+.tools{margin-block:12px}
+.tools .on{background:var(--slate);color:var(--paper)}
+.teeth{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:12px}
+.teeth strong{min-width:128px}
+#hint{color:var(--mute);margin-top:10px}
+</style>
+<section class="compose" aria-labelledby="hc"><div class="in">
+  <div class="head"><h2 id="hc">Pin your own</h2><p>Each row is a tooth, each column a step of the cylinder. Click to add or remove a pin. Drag to draw.</p></div>
+  <div class="gridwrap" id="gw"><canvas id="grid" tabindex="0" role="application" aria-label="Pin grid. Arrow keys move, Enter or Space toggles a pin, Shift with left and right selects a phrase."></canvas></div>
+  <div class="row tools" role="toolbar" aria-label="Phrases">
+    <button id="tsel" aria-pressed="false">Select a phrase</button><button id="copy">Copy</button><button id="cut">Cut</button><button id="paste">Paste</button><button id="clear">Clear</button>
+    <button id="undo">Undo</button><button id="redo">Redo</button>
+    <label class="row" for="spb">Steps a beat <select id="spb"></select></label>
+  </div>
+  <div class="teeth"><strong id="tname" aria-live="polite"></strong><button id="tdn" aria-label="Tune this tooth down a semitone">− semitone</button><button id="tup" aria-label="Tune this tooth up a semitone">+ semitone</button>
+    <label class="row" for="scale">Retune the whole comb <select id="scale"><option value="">as it is</option><option value="2741">major</option><option value="1453">minor</option><option value="661">pentatonic</option><option value="4095">chromatic</option></select></label></div>
+  <p id="hint" aria-live="polite">Click a note name to choose a tooth and hear it. Any note from C3 to B6.</p>
+</div></section>
+
+<style>
+.sheet{padding-block:36px}.sheet .in{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px 48px}
+.sheet h3{font-size:16px;margin:0 0 6px;font-weight:400}
+.list{list-style:none;margin:0;padding:0;border-top:2px solid var(--slate)}
+.list li{border-bottom:1px solid var(--line);display:flex}
+.list button{flex:1;border:0;border-radius:0;text-align:left;display:flex;gap:12px;align-items:baseline;justify-content:space-between;padding:9px 8px}
+.list button{flex-wrap:wrap;row-gap:0}.list span{flex:0 0 auto;max-width:100%;font-weight:400;color:var(--mute);font-size:13px;text-align:right}
+.list [aria-current=true]{background:var(--slate);color:var(--paper)}.list [aria-current=true] span{color:var(--line)}
+.sheet .full{grid-column:1/-1}
+@media(max-width:760px){.sheet .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="sheet" aria-labelledby="hs"><div class="in">
+  <div class="full"><h2 id="hs">Tune sheet</h2></div>
+  <div><h3>On the machine</h3><ul class="list" id="presets"></ul></div>
+  <div><h3>Yours</h3><ul class="list" id="yours"></ul><p id="noyours">Nothing saved yet. Pin or import a tune, then press Save. There is room for 24.</p></div>
+</div></section>
+
+<style>
+.unit{background:var(--deep);color:var(--paper);padding-block:36px 40px}
+.unit h2{margin-bottom:16px}
+.panel{--in:#2f3033;background:linear-gradient(#fbfaf8,#ecebe7);color:#26272a;border-radius:34px;padding:30px clamp(20px,3.4vw,44px) 34px;display:grid;grid-template-columns:minmax(0,19fr) minmax(0,26fr) minmax(0,43fr);grid-template-areas:"l s r" "k k k";gap:26px clamp(18px,3.4vw,46px);touch-action:manipulation;user-select:none;-webkit-user-select:none;box-shadow:inset 0 -3px 0 #cfcdc7}
+.left{grid-area:l;display:grid;align-content:space-between;gap:14px}.right{grid-area:r;display:grid;align-content:space-between;gap:18px}
+.glass{grid-area:s;background:#111213;border-radius:26px;padding:12.5%;align-self:center;justify-self:center;width:100%;max-width:300px}
+#lcd{display:block;width:100%;aspect-ratio:1;background:#000}
+.knobs{display:grid;gap:14px 8px}#kl{grid-template-columns:repeat(2,minmax(0,1fr))}#knobs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.knob{display:grid;justify-items:center;gap:7px;font-size:12px;cursor:ns-resize;touch-action:none;border-radius:10px;padding-block:2px}
+.knob i{width:52px;height:52px;border-radius:50%;background:var(--in);border:5px solid #48494d;position:relative;display:block}.knob i::after{content:"";position:absolute;left:19px;top:2px;width:4px;height:11px;border-radius:2px;background:#fff}
+.well{background:#dedcd7;border-radius:18px;padding:10px;display:grid;gap:8px}
+#btns{grid-template-columns:repeat(6,minmax(0,1fr))}#octs{grid-template-columns:1fr 1fr;border-radius:14px}
+.well button{padding:0;white-space:pre-line;font-size:13px;background:var(--in);color:#fff;border:0;border-radius:9px}#btns button{min-height:58px}
+.well button:hover{background:#45464a}.well .lit{background:var(--enamel)!important;color:var(--ink)}.well .held{outline:3px solid var(--brass)}
+.kb{grid-area:k;position:relative;background:#dedcd7;border-radius:26px;height:clamp(196px,20vw,248px);touch-action:none}
+.kb div{position:absolute;width:5%;height:42%;border-radius:99px;background:var(--in);cursor:pointer}.kb .b{top:7%}.kb .w{bottom:7%}
+.kb div::after{content:"";position:absolute;left:calc(50% - 2px);top:27%;width:4px;height:46%;border-radius:2px;background:#fff;pointer-events:none}
+.kb .lit,.kb .down{background:var(--enamel)}.kb .lit::after,.kb .down::after{background:var(--ink)}
+.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:20px 48px;margin-top:28px}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;align-content:start}.side p{color:var(--line)}
+@media(max-width:860px){.panel{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-areas:"l s" "r r" "k k";border-radius:24px;padding:18px}.side{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.panel{padding:12px;gap:16px 12px}.glass{padding:7%;border-radius:14px}.knob{font-size:10.5px}.knob i{width:42px;height:42px;border-width:4px}.knob i::after{left:15px;height:9px}#kl{gap:8px 2px}.well{padding:7px;gap:5px;border-radius:12px}.well button{font-size:11.5px}#btns button{min-height:46px}.kb{border-radius:16px;height:170px}.kb div::after{width:2px;left:calc(50% - 1px)}}
+</style>
+<section class="unit" aria-labelledby="hu"><div class="in">
+  <h2 id="hu">On the FM-1</h2>
+  <div class="panel" id="panel" role="group" aria-label="The FM-1's controls">
+    <div class="left"><div class="knobs" id="kl"></div><div class="well" id="octs"></div></div>
+    <div class="glass"><canvas id="lcd" width="240" height="240" role="img" aria-label="The FM-1's screen"></canvas></div>
+    <div class="right"><div class="knobs" id="knobs"></div><div class="well" id="btns"></div></div>
+    <div class="kb" id="kb"></div>
+  </div>
+  <div class="side"><div>
+    <p>This is the firmware itself, running here: every button does what it does on the hardware. The 27 keys are the 27 teeth. Press ENV to play them as a synth, or ARP for the arpeggiator.</p>
+    <div class="row" style="margin-block:12px" role="group" aria-label="What the keys play"><button id="kteeth">Teeth</button><button id="ksynth">Synth</button><button id="karp">Arpeggiator</button></div>
+    <p>Turn a knob with the wheel, a drag, or arrow keys. Computer keys play too: Z to / and Q to Y are the lower row.</p></div>
+    <div class="sliders" id="sliders"></div></div>
+</div></section>
+
+<style>
+.out{padding-block:36px 48px}.out .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 56px}
+.out h2{margin-bottom:10px}.out p+*,.out .row+p{margin-top:12px}
+.meter{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:12px}.meter i{display:block;height:100%;width:0;background:var(--slate)}
+#fwsay,#exsay,#lksay{font-weight:400;margin-top:12px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:400;min-height:32px}
+#fwlog{font-size:12px;max-height:160px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:12px}.check input{width:22px;height:22px;flex:none;accent-color:var(--slate)}
+@media(max-width:760px){.out .in{grid-template-columns:minmax(0,1fr)}}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:24px;width:min(560px,calc(100vw - 32px));max-height:88vh;overflow:auto}dialog::backdrop{background:rgb(10 10 12/.65)}
+dialog h2{font-size:32px;margin-bottom:12px}dialog label{display:grid;gap:3px;font-size:14px}dialog .g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+#mtracks label{display:flex;gap:10px;align-items:center;min-height:36px;font-size:14px}#mtracks input{width:20px;height:20px;accent-color:var(--slate)}#mtracks{max-height:190px;overflow:auto}
+#msum{font-weight:400;margin-top:14px}
+</style>
+<section class="out"><div class="in">
+  <div><h2>Take a tune with you</h2>
+    <div class="row"><label class="file fill" for="fmid">Import a MIDI file</label><input class="vh" type="file" id="fmid" accept=".mid,.midi,audio/midi"><button id="xmid">Export MIDI</button></div>
+    <div class="row" style="margin-top:10px"><button id="xwav">Export sound (WAV)</button><label class="row" for="turns">Turns <select id="turns"><option>1</option><option selected>2</option><option>4</option><option>8</option></select></label></div>
+    <div class="row" style="margin-top:10px"><button id="xbox">Export tune file</button><label class="file" for="fbox">Open a tune file</label><input class="vh" type="file" id="fbox" accept=".json,.musicbox"></div>
+    <p id="exsay" role="status"></p></div>
+  <div><h2>Connect</h2>
+    <p>Plug an FM-1 running Music Box into this computer by USB. Tunes then go both ways, and any MIDI keyboard plays the box.</p>
+    <div class="row"><button class="fill" id="lk">Connect MIDI</button><button id="lkput" disabled>Send this tune</button><button id="lkget" disabled>Fetch its tune</button></div>
+    <p id="lksay" role="status"></p></div>
+  <div style="grid-column:1/-1"><h2>Put it on your FM-1</h2>
+    <p>Choose the firmware package (musicbox.fwsc) and this page writes it over USB, from Chrome or Edge on a computer. It replaces the firmware on the FM-1. M-Vave’s own firmware goes back the same way: choose their .fwsc file here.</p>
+    <div class="row"><label class="file" for="fw">Choose a .fwsc file</label><input class="vh" type="file" id="fw" accept=".fwsc"><button class="fill" id="fwgo" disabled>Install</button></div>
+    <label class="check" for="fwok"><input type="checkbox" id="fwok"><span>I have saved what I want to keep. If the write is interrupted the FM-1 may not start, and getting it back can take a recovery tool. I will not unplug it or close this page until it says Done.</span></label>
+    <div class="meter" hidden id="fwm"><i></i></div><p id="fwsay" role="status"></p>
+    <details><summary>What the installer is doing</summary><pre id="fwlog"></pre></details></div>
+</div></section>
+</main>
+
+<dialog id="mdlg" aria-labelledby="mh"><h2 id="mh">Arrange for 27 teeth</h2>
+  <label for="mname">Name<input type="text" id="mname" maxlength="39"></label>
+  <div id="mtracks" role="group" aria-label="Tracks" style="margin-top:12px"></div>
+  <div class="g"><label for="mfrom">Start at bar<input type="number" id="mfrom" min="1" value="1"></label><label for="mlen">Steps on the cylinder<input type="number" id="mlen" min="20" max="128"></label>
+    <label for="mspb">Steps a beat<select id="mspb"></select></label><label for="mshift">Transpose<select id="mshift"></select></label></div>
+  <p id="msum" aria-live="polite"></p>
+  <div class="row" style="margin-top:16px"><button class="fill" id="mgo">Pin it</button><button id="mhear">Listen</button><button id="mno">Cancel</button></div>
+</dialog>
+
+/*SCRIPTS*/
+</body>
+</html>

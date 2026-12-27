@@ -1,0 +1,22 @@
+# Music Box v1.9.0 - build settings for fm1-base (tools/build.py)
+name = "MUSICBOX"
+id_prefix = "FM-1_27"          # this firmware's own package identity: 27 teeth
+usb_manufacturer = "Music Box"
+usb_product = "Music Box FM-1"
+include = ["core"]
+o2 = ["core/*.c"]              # the portable core
+os = ["core/mb_ui.c", "core/mb_song.c", "core/mb_presets.c"]   # off the audio path: smaller
+o2_cflags = ["-DMB_FM1"]
+words = "words.tsv"
+font_trim = true
+usb_audio_in = true            # class-compliant: the computer records the FM-1
+usb_audio_out = true           # and plays through it
+ble = true                     # Bluetooth MIDI, both ways
+ble_stack = "own"              # fm1-base's own stack: nothing of JieLi's linked
+ble_pairing = true
+bt_audio = true                # and Bluetooth headphones and speakers (A2DP)
+tagline = "a 27-tooth cylinder music box for the FM-1"
+licence = "MPL-2.0"
+credits = "Built on fm1-base (Charles Vestal and contributors) and felucca-bsp (Hugelton Instruments), MPL-2.0."
+description = "A cylinder music box: sixteen tunes pinned, five combs from single to zither, and a cylinder you pin yourself from the keys. Tune all 27 teeth, copy phrases, play the comb as a synth or an arpeggiator. USB audio both ways, MIDI over USB and Bluetooth, Bluetooth speakers."
+tags = ["synth", "sequencer"]
