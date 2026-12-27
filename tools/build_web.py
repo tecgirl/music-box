@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""Music Box v1.9.0 - builds web/dist/index.html: one file with the core as WebAssembly in it.
+"""Music Box v1.9.2 - builds web/dist/index.html: one file with the core as WebAssembly in it.
+   --firmware musicbox.fwsc puts the FM-1 package in the page too, so that it installs with one button.
    Needs Zig: `pip install ziglang==0.17.0` or ZIG=/path/to/zig."""
-import base64, os, re, subprocess, tempfile
+import argparse, base64, os, re, subprocess, tempfile
 from pathlib import Path
 R = Path(__file__).resolve().parent.parent
+ap = argparse.ArgumentParser()
+ap.add_argument("--firmware", type=Path, help="the FM-1 package to carry")
+ap.add_argument("--out", type=Path, default=R / "web/dist/index.html")
+a = ap.parse_args()
+firmware = a.firmware.read_bytes() if a.firmware else b""
 def zig():
     if os.environ.get("ZIG"): return os.environ["ZIG"]
     try:
@@ -24,10 +30,11 @@ fm1 = "const FM1 = (() => {\n" + body + "\nreturn { " + ", ".join(dict.fromkeys(
 src = lambda f: (R / "web/src" / f).read_text()
 js = [fm1, "const PRESETS = " + (R / "web/presets.json").read_text() + ";", src("engine.js"), src("song.js"), src("app.js")]
 assert not any("</script" in j for j in js)
-scripts = f'<script type="application/octet-stream" id="wasm">{base64.b64encode(wasm).decode()}</script>\n<script>\n{{\n' + "\n".join(js) + "\n}\n</script>"
+carried = f'<script type="application/octet-stream" id="firmware">{base64.b64encode(firmware).decode()}</script>\n' if firmware else ""
+scripts = carried + f'<script type="application/octet-stream" id="wasm">{base64.b64encode(wasm).decode()}</script>\n<script>\n{{\n' + "\n".join(js) + "\n}\n</script>"
 face = lambda n, w, f: f'@font-face{{font-family:"{n}";font-weight:{w};font-display:swap;src:url(data:font/woff2;base64,{base64.b64encode((R / "web/fonts" / f).read_bytes()).decode()}) format("woff2")}}'
 fonts = "\n".join([face("DM Mono", 300, "dm-mono-latin-300-normal.woff2"), face("DM Mono", 400, "dm-mono-latin-400-normal.woff2"), face("DM Mono", 500, "dm-mono-latin-500-normal.woff2"), face("Grenze Gotisch", 600, "grenze-gotisch-latin-600-normal.woff2")])
 html = src("index.html").replace("/*FONTS*/", fonts).replace("/*SCRIPTS*/", scripts)
-(R / "web/dist").mkdir(exist_ok=True)
-(R / "web/dist/index.html").write_text(html)
-print(f"web/dist/index.html: {len(html) // 1024} KB, core {len(wasm) // 1024} KB")
+a.out.parent.mkdir(exist_ok=True)
+a.out.write_text(html)
+print(f"{a.out.name}: {len(html) // 1024} KB, core {len(wasm) // 1024} KB, " + (f"with the firmware, {len(firmware) // 1024} KB" if firmware else "no firmware in it"))

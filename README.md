@@ -1,4 +1,4 @@
-# Music Box v1.9.0 for the M-Vave FM-1
+# Music Box v1.9.2 for the M-Vave FM-1
 
 A 27-tooth cylinder music box. The same C code runs in the browser and on the FM-1.
 
@@ -7,15 +7,74 @@ A 27-tooth cylinder music box. The same C code runs in the browser and on the FM
 - **Browser version: working and tested.** Open `web/dist/index.html`, or put that one file on any https site.
 - **FM-1 version: source complete, not yet built or run on an FM-1.** It has never been through JieLi's compiler, which was out of reach where this was written. Expect the first build to need small fixes. Nobody should install it before someone has seen that build pass.
 
-## Build the FM-1 package
+## Build the firmware on GitHub
 
-- **On GitHub:** put everything in this folder at the top of a repository, with nothing around it. Open Actions, then the newest "build" run, and download `music-box`. It holds `musicbox.fwsc`.
-  The build is set up in `.github/workflows/build.yml`, and a Mac hides folders that start with a dot. In Finder, press Cmd+Shift+. to see it before you drag the files over. If Actions stays empty, that folder is missing.
-- **On your computer:** run `./build.sh` (Linux x86-64, or a Mac with Docker running).
+GitHub does the building on its own computers, so there is nothing to install. You need a free GitHub account and a computer, not a phone.
 
-Then open the page in Chrome or Edge and use "Put it on your FM-1".
+### 1. Put the files in a repository
 
-**Before installing:** the FM-1 has one firmware slot and no automatic way back from an interrupted write. Have M-Vave's own `.fwsc` file ready first, so you can put it back. felucca-bsp's `tools/fm1_rescue` is a recovery tool for an FM-1 that will not start (macOS).
+1. Unzip the project. Open the `musicbox` folder, so you can see `README.md`, `build.sh`, `firmware`, and `web`.
+2. **On a Mac, press Cmd+Shift+. (period)** in Finder. A folder called `.github` appears. It is hidden by default, and without it GitHub does not know how to build anything.
+3. On github.com, make a new repository. Leave it empty.
+4. On the new repository's page, choose "uploading an existing file".
+5. Select everything *inside* the `musicbox` folder, `.github` included, and drag it into the browser. Do not drag the `musicbox` folder itself.
+6. Wait for the list of files to finish, then press **Commit changes**.
+
+Check: the repository's front page should list `.github`, `firmware`, `tests`, `tools`, `web`, and `build.sh`. If they are all inside one `musicbox` folder, the build will not start.
+
+**If `.github` is missing,** add it by hand: choose **Add file**, then **Create new file**. Type `.github/workflows/build.yml` as the name; each `/` makes a folder. Paste in the contents of that file from the project, and commit.
+
+### 2. Let it build
+
+The build starts by itself each time you commit.
+
+1. Open the **Actions** tab. If GitHub asks whether to enable workflows, say yes.
+2. Click the newest run in the list.
+3. A yellow dot means it is working, a green tick means it passed, and a red cross means it failed. It stops itself after 40 minutes at most.
+
+To run it again without changing anything: **Actions**, then **build** on the left, then **Run workflow**.
+
+### 3. Download the firmware
+
+1. On the finished run's page, scroll down to **Artifacts**.
+2. Click **music-box**. It downloads as a zip. (You must be signed in to GitHub.)
+3. Unzip it. The page is `web/dist/index.html`, and the firmware is already inside it. (`firmware/build/musicbox.fwsc` is the same firmware on its own.)
+
+GitHub deletes these downloads after a while, so keep a copy.
+
+### 4. Install it on the FM-1
+
+**Read this first.** The FM-1 has one firmware slot and no automatic way back from an interrupted write. Have M-Vave's own `.fwsc` file ready, so you can put it back. felucca-bsp's `tools/fm1_rescue` is a recovery tool for an FM-1 that will not start (macOS).
+
+1. Open that `index.html` in Chrome or Edge, on a computer.
+2. Plug in the FM-1 by USB.
+3. Go to "Put it on your FM-1", tick the box, and press **Install Music Box**. There is no file to choose.
+4. Leave it plugged in, and the page open, until it says Done.
+
+### If the build fails
+
+This is likely the first time. The code has not been through the FM-1's own compiler yet.
+
+1. Open the failed run and click the **build** job.
+2. The step with the red cross opens by itself. Which step it is says a lot:
+
+| Step | What went wrong |
+|---|---|
+| The core's tests | The music box code itself |
+| `python3 tools/build_web.py` | The browser page |
+| `sh build.sh` | The FM-1 firmware, or fetching its compiler |
+
+3. Look for the first line that says `error`. Copy from a few lines above it to the end, and send that to whoever is fixing it.
+
+If the failure is a download that timed out, press **Re-run jobs** before changing anything.
+
+### Updating to a newer version
+
+In the repository, choose **Add file**, then **Upload files**, and drag in the new version's contents the same way. Files with the same name are replaced, and a new build starts.
+
+## Build it on your own computer instead
+
+Run `./build.sh` on Linux (x86-64), or on a Mac with Docker running. It needs Python 3 with Pillow. The firmware comes out at `firmware/build/musicbox.fwsc`. To put it in the page: `python3 tools/build_web.py --firmware firmware/build/musicbox.fwsc` (needs `pip install ziglang==0.17.0`).
 
 ## Controls on the FM-1
 

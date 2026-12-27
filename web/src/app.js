@@ -1,4 +1,4 @@
-/* Music Box v1.9.0 - the page */
+/* Music Box v1.9.2 - the page */
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const a in p) a in e ? e[a] = p[a] : e.setAttribute(a, p[a]); e.append(...k); return e; };
 const store = { get(k) { try { return localStorage.getItem("musicbox." + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("musicbox." + k, v); } catch { /* a private window */ } } };
@@ -559,16 +559,30 @@ function midiOut(md) { if (!access || writing) return; for (const o of access.ou
 /* ---------------------------------------------------------------- the installer --- */
 let writing = false, pkg = null;
 const fw = (t) => { $("fwsay").textContent = t; }, bar = (p) => { $("fwm").hidden = false; $("fwm").firstChild.style.width = clampN(p, 0, 100) + "%"; };
-const ready = () => { $("fwgo").disabled = !pkg || !$("fwok").checked || writing; };
+const ready = () => { $("fwgo").disabled = !pkg || !$("fwok").checked || writing; $("fw").disabled = $("fwmine").disabled = writing; $("fwgo").textContent = pkg && pkg.stock ? "Install M-Vave’s firmware" : pkg && !pkg.ours ? "Install this firmware" : "Install Music Box"; $("fwmine").hidden = !own || pkg === own; };
 $("fwok").onchange = ready;
+/* a package, read through and checked before anything may be written */
+async function open(raw) {
+  const product = FM1.productOf(raw), image = FM1.logicalImage(raw); FM1.checkUfw(image);
+  const sha = await FM1.sha256hex(raw), stock = FM1.IS_STOCK(product), ours = /^FM-1_27/.test(product);
+  if (stock) FM1.stockChecksum(product, raw.length, sha);
+  return { image, product, stock, sha, ours };
+}
+/* Music Box's own package comes inside the page: tools/build_web.py --firmware puts it there */
+let own = null;
+(async () => {
+  const b = $("firmware"); let why = "";
+  if (b) try { own = pkg = await open(unb64(b.textContent.trim())); } catch (err) { why = err.message || String(err); }
+  $("fwis").textContent = own ? "The firmware is already in this page. Plug the FM-1 into this computer by USB, open this page in Chrome or Edge, and press Install. It replaces the firmware on the FM-1."
+    : b ? "The firmware in this page is damaged, so it will not be installed. Get the page again. " + why
+    : "This copy of the page has no firmware in it yet. The page that comes out of a finished GitHub build has it inside, ready to install.";
+  ready();
+})();
+$("fwmine").onclick = () => { pkg = own; fw(""); ready(); };
 $("fw").onchange = async (e) => {
-  const f = e.target.files[0]; e.target.value = ""; pkg = null; ready(); if (!f) return;
-  try {
-    const raw = new Uint8Array(await f.arrayBuffer()), product = FM1.productOf(raw), image = FM1.logicalImage(raw); FM1.checkUfw(image);
-    const sha = await FM1.sha256hex(raw), stock = FM1.IS_STOCK(product), ours = /^FM-1_27/.test(product);
-    if (stock) FM1.stockChecksum(product, raw.length, sha);
-    pkg = { image, product, stock, sha }; fw(ours ? `Music Box, ${product}. Ready.` : stock ? `M-Vave’s own firmware, ${product}. Ready.` : `${product}: this is another FM-1 firmware, not Music Box. It can still be installed.`);
-  } catch (err) { fw("That file is not a sound FM-1 package, so nothing will be written. " + (err.message || "")); }
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { pkg = await open(new Uint8Array(await f.arrayBuffer())); fw(pkg.ours ? "That is Music Box. Ready." : pkg.stock ? `M-Vave’s own firmware, ${pkg.product}. Ready.` : `${pkg.product}: this is neither Music Box nor M-Vave’s firmware. It can still be installed.`); }
+  catch (err) { pkg = own; fw("That file is not a sound FM-1 package, so it will not be used. " + (err.message || "")); }
   ready();
 };
 addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = ""; } });

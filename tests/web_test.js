@@ -1,4 +1,4 @@
-/* Music Box v1.9.0 - the page, used as a person would: node tests/web_test.js [stock.fwsc]   (needs puppeteer-core and Chrome) */
+/* Music Box v1.9.2 - the page, used as a person would: node tests/web_test.js [stock.fwsc]   (needs puppeteer-core and Chrome) */
 const pp = require("puppeteer-core"), fs = require("fs"), http = require("http"), path = require("path"), os = require("os");
 const root = path.join(__dirname, "../web/dist"), dl = fs.mkdtempSync(path.join(os.tmpdir(), "mb-"));
 let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? "ok  " : "FAIL", t); }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -54,8 +54,16 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? "ok  " : "FAI
   await p.click("#lk"); await wait(200); await p.evaluate(() => { const say = (b) => window.fakeIn.onmidimessage({ data: Uint8Array.from([0xF0, ...b, 0xF7]) }); window.unitGets = (d) => { if (d[4] === 2) { window.unitSong = d; say([0x7D, 0x4D, 0x42, 3, 0x7F, 0]); } if (d[4] === 1) say(window.unitSong.slice(1, -1)); }; say([0x7D, 0x4D, 0x42, 5, 0, 0, 0, 49, 48, 48, 18, ...Array(18).fill(0)]); }); await wait(100); ok(/Connected to Music Box 1.0.0/.test(await txt("#lksay")), await txt("#lksay"));
   const sent = heard(await draft()); await p.click("#lkput"); await wait(200); ok(/^Sent/.test(await txt("#lksay")), "a tune sent"); await p.click("#presets li:nth-child(4) button"); await wait(100); await p.click("#presets li:nth-child(4) button"); await wait(300); await p.click("#lkget"); await wait(300); ok(heard(await draft()) === sent, "and fetched back the same");
   /* the installer refuses what is not a package */
-  fs.writeFileSync(path.join(dl, "x.fwsc"), Buffer.alloc(5000, 7)); await (await p.$("#fw")).uploadFile(path.join(dl, "x.fwsc")); await wait(300); await p.click("#fwok"); ok(await p.$eval("#fwgo", (e) => e.disabled) && /not a sound/.test(await txt("#fwsay")), "a wrong file: " + await txt("#fwsay"));
-  if (process.argv[2]) { await (await p.$("#fw")).uploadFile(process.argv[2]); await wait(500); ok(!await p.$eval("#fwgo", (e) => e.disabled), "a real package: " + await txt("#fwsay")); }
+  /* the installer: nothing to find when the page carries its firmware; a wrong file never replaces it */
+  ok(/no firmware in it yet/.test(await txt("#fwis")) && await p.$eval("#fwgo", (e) => e.disabled), "a page without firmware says so");
+  await p.$eval("#fwback", (e) => { e.open = true; }); fs.writeFileSync(path.join(dl, "x.fwsc"), Buffer.alloc(5000, 7)); await (await p.$("#fw")).uploadFile(path.join(dl, "x.fwsc")); await wait(300); await p.click("#fwok"); ok(await p.$eval("#fwgo", (e) => e.disabled) && /not a sound/.test(await txt("#fwsay")), "a wrong file: " + await txt("#fwsay"));
+  if (process.argv[2]) {
+    await (await p.$("#fw")).uploadFile(process.argv[2]); await wait(500); ok(!await p.$eval("#fwgo", (e) => e.disabled), "a real package: " + await txt("#fwsay") + " Button: " + await txt("#fwgo"));
+    const page = fs.readFileSync(path.join(root, "index.html"), "utf8").replace('<script type="application/octet-stream" id="wasm">', '<script type="application/octet-stream" id="firmware">' + fs.readFileSync(process.argv[2]).toString("base64") + "</script>\n$&"), q = await b.newPage(), sv2 = http.createServer((_, r) => { r.setHeader("content-type", "text/html"); r.end(page); }).listen(8124);
+    await q.goto("http://localhost:8124/"); await wait(900); ok(/already in this page/.test(await q.$eval("#fwis", (e) => e.textContent)) && await q.$eval("#fwgo", (e) => e.disabled), "a page carrying a package has it ready, and waits for the tick");
+    await q.click("#fwok"); ok(!await q.$eval("#fwgo", (e) => e.disabled), "ticked: Install, with no file chosen");
+    await q.$eval("#fwback", (e) => { e.open = true; }); await (await q.$("#fw")).uploadFile(path.join(dl, "x.fwsc")); await wait(300); ok(!await q.$eval("#fwgo", (e) => e.disabled) && /will not be used/.test(await q.$eval("#fwsay", (e) => e.textContent)), "a wrong file there: the page's own stays"); await q.close(); sv2.close(); await p.bringToFront();
+  }
   for (const w of [360, 720, 1280]) { await p.setViewport({ width: w, height: 800 }); await wait(250); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${w}`); }
   ok(!errs.length, "no errors on the page " + errs.join(" | ")); await b.close(); sv.close(); console.log(bad ? `FAILED: ${bad}` : "PASSED"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
