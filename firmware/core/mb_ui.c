@@ -1,4 +1,4 @@
-/* Music Box v2.0.1 - the 240 x 240 screen and the panel */
+/* Music Box v2.1.0 - the 240 x 240 screen and the panel */
 #include "mb.h"
 #include "mb_font.h"
 #include "mb_mem.h"
@@ -21,7 +21,7 @@ uint16_t mb_fb[240 * 240];
 #define STEELD RGB(110, 120, 132)
 
 static const char *const TEX[MB_NTEX] = {"Single Comb", "Mandolin", "Pianoforte", "Harp-Aeolian", "Zither"};
-static const char *const TEXSUB[MB_NTEX] = {"one comb, one pluck a pin", "heavier steel, long ring", "a loud comb and a soft one",
+static const char *const TEXSUB[MB_NTEX] = {"one comb, one pluck a pin", "teeth in unison, singing", "a loud comb and a soft one",
                                             "a second comb, an octave up", "a tissue roll on the teeth"};
 static const char *const PAT[MB_NPAT] = {"UP", "DOWN", "UP-DN", "RANDOM", "PLAYED"};
 static const char *const RATES[MB_NRATE] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};

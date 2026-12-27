@@ -1,4 +1,4 @@
-/* Music Box v2.0.1 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
+/* Music Box v2.1.0 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
  *
  * A tooth is a steel cantilever: a strong fundamental and a few inharmonic partials (6.27, 17.5 times it) that die at
  * once. Each partial is a two-pole resonator, struck from rest, so a note starts at zero and never clicks. Plucking a
@@ -84,8 +84,9 @@ static float swing(float x)              /* a sine, once round for each 1 of x *
 typedef struct { float ratio, amp, t60; } part_t;
 static const part_t PARTS[MB_NTEX][NP] = {
     [TEX_COMB] = {{1.0f, 1.0f, 4.2f}, {2.003f, 0.09f, 1.6f}, {6.27f, 0.20f, 0.45f}, {17.5f, 0.06f, 0.06f}, {3.004f, 0, 1.3f}},
-    /* the same steel as the single comb's, longer and heavier: a big cylinder box. One pluck a pin */
-    [TEX_MANDOLIN] = {{1.0f, 1.0f, 6.0f}, {2.003f, 0.12f, 2.4f}, {6.27f, 0.24f, 0.50f}, {17.5f, 0.07f, 0.06f}, {3.004f, 0, 1.3f}},
+    /* as measured from a Conchon mandolin box: teeth of one pitch ringing together, each all but a pure tone (its octave
+     * 38 dB down, the rest under 50), with no click to speak of. The first three are those teeth (see HUM) */
+    [TEX_MANDOLIN] = {{1.0f, 0.42f, 6.0f}, {1.0f, 0.13f, 6.0f}, {1.0f, 0.07f, 6.0f}, {2.002f, 0.016f, 3.0f}, {6.27f, 0.010f, 0.25f}},
     [TEX_PIANO] = {{1.0f, 1.0f, 6.0f}, {2.004f, 0.30f, 2.8f}, {3.012f, 0.13f, 1.5f}, {4.03f, 0.05f, 0.9f}, {6.27f, 0.14f, 0.3f}},
     [TEX_HARP] = {{1.0f, 0.75f, 7.0f}, {1.0022f, 0.55f, 6.4f}, {2.002f, 0.34f, 4.5f}, {2.0062f, 0.22f, 4.0f}, {6.27f, 0.03f, 0.3f}},
     [TEX_ZITHER] = {{1.0f, 1.0f, 1.9f}, {2.0f, 0.55f, 1.25f}, {3.0f, 0.42f, 0.95f}, {4.0f, 0.27f, 0.7f}, {5.0f, 0.19f, 0.5f}},
@@ -115,6 +116,10 @@ static float worn(int tooth, int what)
     return (float)(h >> 8 & 1023u) * (1.0f / 1023.0f);
 }
 
+/* a mandolin's group of teeth: how far each is off the first (a share of the pitch, up to 500 Hz; from there the same few
+ * tenths of a Hz), and where in its swing it starts, sine and cosine. They come into step 0.18 s after the pluck, so the
+ * note swells before it falls, and then ebbs and swells about once a second */
+static const float HUM[3][3] = {{0.0f, 0.0f, 1.0f}, {0.0022f, -0.940f, 0.342f}, {-0.0014f, 0.707f, 0.707f}};
 static void strike(int note, int tooth, float vel, int held)
 {
     const part_t *p = PARTS[mb.song.tex];
@@ -126,8 +131,8 @@ static void strike(int note, int tooth, float vel, int held)
     float dec = exp2x(((float)mb.par[P_DECAY] - 64.0f) * (1.0f / 24.0f)); /* x 1/6 .. 6 */
     float hi = exp2x((72.0f - (float)note) * (1.0f / 22.0f));             /* high teeth ring shorter */
     voice_t *s = take(note, tooth);
-    float keep = s->left && s->note == note ? 0.25f : 0.0f, t60 = 0.0f, det = (float)mb.par[P_DETUNE] * 0.02f;
-    int k, n = 0;
+    float keep = s->left && s->note == note ? (mb.song.tex == TEX_MANDOLIN ? 0.6f : 0.25f) : 0.0f, t60 = 0.0f, det = (float)mb.par[P_DETUNE] * 0.02f;
+    int k, n = 0, hum = mb.song.tex == TEX_MANDOLIN;
     float vb = 0.35f + 0.65f * vel;      /* a harder pluck is brighter */
     for (k = 0; k < NP; k++) {
         float f = f0 * p[k].ratio, t = p[k].t60 * dec * hi * dull, r, w, am = p[k].amp;
@@ -141,18 +146,28 @@ static void strike(int note, int tooth, float vel, int held)
             am += (0.62f - am) * old * (0.55f + 0.7f * worn(tooth, 3));
         if (p[k].ratio > 1.5f && p[k].ratio < 3.5f)
             t *= 1.0f + (mb.song.tex == TEX_COMB || mb.song.tex == TEX_MANDOLIN ? 1.2f : 0.2f) * old;      /* .. and stay with it as it rings */
+        if (hum && k < 3)                /* no two groups alike, so a chord does not ebb as one */
+            f += (f0 < 500.0f ? f0 : 500.0f) * HUM[k][0] * (0.8f + 0.4f * worn(tooth < 0 ? note % 27 : tooth, 3 + k));
         if (am < 0.0005f || f > 17000.0f)
             continue;
         if (k == 1 && mb.song.tex != TEX_HARP && det > 0.01f)
             f += det * 0.4f;             /* a slow beat against the fundamental's octave */
-        if (k)
+        if (p[k].ratio > 1.5f || (k && mb.song.tex != TEX_MANDOLIN))
             am *= bright * vb * tone * (0.4f + 0.6f * dull);
         w = 6.2831853f * f / MB_RATE;
         r = exp2x(-9.965784f / (t * MB_RATE));   /* -60 dB = 2^-9.97 */
+        if (hum)                         /* exact. (exp2x is 0.00009 short just under 0, and the other combs are voiced with it:
+                                          * they ring some 30 dB/s shorter than their table says) */
+            r = 1.0f - 6.907755f / (t * MB_RATE);
         s->a[n] = 2.0f * r * (1.0f - 2.0f * sinx(w * 0.5f) * sinx(w * 0.5f));   /* 2 r cos w */
         s->b[n] = -r * r;
         s->y1[n] *= keep;
-        s->y2[n] = s->y2[n] * keep - am * vel * sinx(w) / r;
+        if (hum && k < 3) {              /* (the sine of a - w, for a start at a) */
+            float half = sinx(w * 0.5f);
+            s->y1[n] += am * vel * HUM[k][1];
+            s->y2[n] = s->y2[n] * keep + am * vel * (HUM[k][1] * (1.0f - 2.0f * half * half) - HUM[k][2] * sinx(w)) / r;
+        } else
+            s->y2[n] = s->y2[n] * keep - am * vel * sinx(w) / r;
         if (t > t60)
             t60 = t;
         n++;
@@ -161,9 +176,9 @@ static void strike(int note, int tooth, float vel, int held)
     s->note = (int16_t)note;
     s->tooth = (int16_t)tooth;
     s->env = keep > 0.0f ? s->env : 0.0f;
-    s->atk = 1.0f / (1.0f + (mb.song.tex == TEX_HARP ? 260.0f : 10.0f) + (float)mb.par[P_ATTACK] * 90.0f);
+    s->atk = 1.0f / (1.0f + (mb.song.tex == TEX_HARP ? 260.0f : hum ? 180.0f : 10.0f) + (float)mb.par[P_ATTACK] * 90.0f);
     s->gain = 1.0f;
-    s->tick = mb.song.tex == TEX_HARP || mb.song.tex == TEX_ZITHER ? 0.02f * vel : 0.10f * vel * bright;
+    s->tick = mb.song.tex == TEX_HARP || mb.song.tex == TEX_ZITHER ? 0.02f * vel : hum ? 0.008f * vel * bright : 0.10f * vel * bright;
     s->tick *= 1.0f - 0.85f * old;
     s->buzz = mb.song.tex == TEX_ZITHER ? 0.35f + 0.17f * bright : 0.0f;    /* 0.35 .. 0.69 */
     s->pan = ((float)note - 71.5f) * (0.62f / 48.0f);

@@ -1,4 +1,4 @@
-/* Music Box v2.0.1 - the page */
+/* Music Box v2.1.0 - the page */
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const a in p) a in e ? e[a] = p[a] : e.setAttribute(a, p[a]); e.append(...k); return e; };
 const store = { get(k) { try { return localStorage.getItem("musicbox." + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("musicbox." + k, v); } catch { /* a private window */ } } };
@@ -7,7 +7,7 @@ const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const sx = (...b) => Engine.send({ t: "sx", d: Uint8Array.from([...HEAD, ...b]) });
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
-const TEXTURE = [["Single comb", "One comb, one pluck a pin"], ["Mandolin", "Heavier steel, a longer ring"], ["Pianoforte", "A loud comb and a soft one"], ["Harp-Aeolian", "A second comb, an octave up"], ["Zither", "A tissue roll on the teeth"]];
+const TEXTURE = [["Single comb", "One comb, one pluck a pin"], ["Mandolin", "Teeth in unison, singing"], ["Pianoforte", "A loud comb and a soft one"], ["Harp-Aeolian", "A second comb, an octave up"], ["Zither", "A tissue roll on the teeth"]];
 const NP = PRESETS.length, NUSER = 24, SONG_BYTES = 588;
 /* the presets' names up to 1.5, when a name had 23 characters */
 const WERE = { "Blue Danube": "The Blue Danube", "Kleine Nachtmusik": "Eine kleine Nachtmusik", "Sugar Plum Fairy": "Dance of the Sugar Plum Fairy", "Brahms Lullaby": "Brahms' Lullaby" };

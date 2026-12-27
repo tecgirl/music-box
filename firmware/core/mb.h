@@ -1,9 +1,9 @@
-/* Music Box v2.0.1 - the portable core: tunes, sound, mechanism, arpeggiator, screen.
+/* Music Box v2.1.0 - the portable core: tunes, sound, mechanism, arpeggiator, screen.
  * No platform code here: the FM-1 (firmware/app.c) and the browser (web/glue.c) both compile these same files. */
 #pragma once
 #include <stdint.h>
 
-#define MB_VERSION "2.0.1"
+#define MB_VERSION "2.1.0"
 #define MB_TEETH 27
 #define MB_MINLEN 20
 #define MB_MAXLEN 128
