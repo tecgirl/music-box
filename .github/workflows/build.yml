@@ -1,12 +1,14 @@
-# Music Box v1.9.0 - tests the core, builds the page and the FM-1 package on GitHub's computers.
+# Music Box v1.9.5 - tests the core, builds the page and the FM-1 package on GitHub's computers.
 # Actions > build > the newest run > Artifacts: music-box holds firmware/build/musicbox.fwsc and web/dist/index.html.
 name: build
 on: [push, workflow_dispatch]
 permissions: { contents: read }
+concurrency: { group: build, cancel-in-progress: true }
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    outputs: { page: "${{ steps.site.outcome }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,10 +20,37 @@ jobs:
           gcc -DMB_TEST -O2 -fsanitize=address,undefined -o /tmp/mb/t tests/test_core.c firmware/core/*.c -lm
           /tmp/mb/t
       - run: python3 tools/build_web.py
-      - run: sh build.sh
+        id: web
+      - name: The FM-1 firmware
+        id: fw
+        shell: bash
+        run: sh build.sh 2>&1 | tee /tmp/build-log.txt
+      - name: If it did not build, say why where anyone can read it
+        if: ${{ failure() && steps.fw.outcome == 'failure' }}
+        run: |
+          tr '\r' '\n' < /tmp/build-log.txt > web/dist/build-log.txt
+          { echo '```'; tail -n 80 web/dist/build-log.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=The FM-1 firmware did not build::$(tail -n 40 web/dist/build-log.txt | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+      - name: The page again, with the firmware inside
+        run: python3 tools/build_web.py --firmware firmware/build/musicbox.fwsc
       - uses: actions/upload-artifact@v4
         with:
           name: music-box
           path: |
             firmware/build/*.fwsc
             web/dist/index.html
+      # The page goes online even when the firmware did not build: it then says that it has none in it. Only once Pages is
+      # switched on: Settings > Pages > Source: GitHub Actions.
+      - uses: actions/upload-pages-artifact@v4
+        id: site
+        if: ${{ !cancelled() && steps.web.outcome == 'success' && github.event.repository.has_pages }}
+        with: { path: web/dist }
+  page:
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.page == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.out.outputs.page_url }}" }
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: out
