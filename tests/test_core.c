@@ -1,4 +1,4 @@
-/* Music Box v1.9.5 - the core, tested where it runs fastest: sounds measured, tunes round-tripped, the panel played */
+/* Music Box v1.9.6 - the core, tested where it runs fastest: sounds measured, tunes round-tripped, the panel played */
 #include "../web/glue.c"
 #include <stdio.h>
 #include <stdlib.h>

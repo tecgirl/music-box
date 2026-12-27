@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Music Box v1.9.5 - builds web/dist/index.html: one file with the core as WebAssembly in it.
+"""Music Box v1.9.6 - builds web/dist/index.html: one file with the core as WebAssembly in it.
    --firmware musicbox.fwsc puts the FM-1 package in the page too, so that it installs with one button.
    Needs Zig: `pip install ziglang==0.17.0` or ZIG=/path/to/zig."""
 import argparse, base64, os, re, subprocess, tempfile
@@ -37,4 +37,7 @@ fonts = "\n".join([face("DM Mono", 300, "dm-mono-latin-300-normal.woff2"), face(
 html = src("index.html").replace("/*FONTS*/", fonts).replace("/*SCRIPTS*/", scripts)
 a.out.parent.mkdir(exist_ok=True)
 a.out.write_text(html)
+for f in sorted((R / "firmware/web/words").glob("*.json")):      # the screen reader's words, beside the page: an FM-1 gives the link to its own, so none is ever removed
+    (a.out.parent / "words").mkdir(exist_ok=True)
+    (a.out.parent / "words" / f.name).write_bytes(f.read_bytes())
 print(f"{a.out.name}: {len(html) // 1024} KB, core {len(wasm) // 1024} KB, " + (f"with the firmware, {len(firmware) // 1024} KB" if firmware else "no firmware in it"))

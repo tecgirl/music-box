@@ -1,4 +1,4 @@
-# Music Box v1.9.5 for the M-Vave FM-1
+# Music Box v1.9.6 for the M-Vave FM-1
 
 A cylinder music box that plays in your browser and on the FM-1 synthesizer.
 

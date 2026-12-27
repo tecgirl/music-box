@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Music Box v1.9.5 - preset cylinders.
+"""Music Box v1.9.6 - preset cylinders.
 
 Each tune is written as voices in a small notation and checked: bars add up, 20..128 steps, at most 27 different
 pitches, all inside C3..B6. Only public-domain compositions live here (read from public-domain
@@ -241,7 +241,7 @@ tune("Carol of the Bells", "Carol of the Bells", "Leontovych", 160, 2, 6, [
 
 def main():
     root = Path(__file__).resolve().parent.parent
-    c = ["/* Music Box v1.9.5 - made by tools/gen_presets.py; do not edit */", '#include "mb.h"']
+    c = ["/* Music Box v1.9.6 - made by tools/gen_presets.py; do not edit */", '#include "mb.h"']
     for i, t in enumerate(T):
         c.append(f"static const uint32_t p{i}[{t['len']}] = {{" + ",".join(f"0x{w:X}" for w in t["pins"]) + "};")
     c.append(f"const mb_preset_t mb_preset[MB_NPRESET] = {{")

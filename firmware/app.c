@@ -1,4 +1,4 @@
-/* Music Box v1.9.5 - the FM-1 around the core: sound out, MIDI, the panel, the screen, storage, Bluetooth.
+/* Music Box v1.9.6 - the FM-1 around the core: sound out, MIDI, the panel, the screen, storage, Bluetooth.
  * Part of fm1-base's unity build (device/unity.c). SPDX-License-Identifier: MPL-2.0 */
 
 /* the panel's order is the core's: refuse to build if fm1-base ever changes it */

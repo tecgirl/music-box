@@ -1,8 +1,8 @@
 #!/bin/sh
-# Music Box v1.9.5 - builds firmware/build/musicbox.fwsc, the package the page installs.
+# Music Box v1.9.6 - builds firmware/build/musicbox.fwsc, the package the page installs.
 # Linux x86-64, or a Mac with Docker or Podman running. Everything fetched is pinned and checked by fm1-base's own script.
 #   ./build.sh                 a development build
-#   ./build.sh --release 1.9.5
+#   ./build.sh --release 1.9.6
 set -eu
 cd "$(dirname "$0")"
 PIN=a40f9e8d9f907b8fb741e09f60bc1379c7a21ae1        # fm1-base, 26 December 2026
