@@ -1,10 +1,11 @@
-/* Music Box v2.2.0 - tunes: loading, editing, saving, and the SysEx they travel in */
+/* Music Box v2.2.1 - tunes: loading, editing, saving, and the SysEx they travel in */
 #include "mb.h"
 #include "mb_mem.h"
 
 mb_state_t mb;
 static uint32_t clip[MB_MAXLEN];
 static int clip_n;
+static uint8_t clip_tune[MB_TEETH];      /* the notes it was copied with: teeth can change places */
 
 static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -198,6 +199,46 @@ void mb_song_new(void)
     mb.step = mb.cursor = 0;
 }
 
+int mb_tooth_for(int note, int make)
+{
+    uint32_t used = 0, f;
+    int i, t, best = -1, from, to;
+    for (t = 0; t < MB_TEETH; t++)
+        if (mb.song.tune[t] == note)
+            return t;
+    if (!make || note < MB_NOTE_LO || note > MB_NOTE_HI)
+        return -1;
+    for (i = 0; i < mb.song.len; i++)
+        used |= mb.song.pins[i];
+    for (t = 0; t < MB_TEETH; t++)       /* the free tooth nearest in pitch */
+        if (!(used >> t & 1u)) {
+            int d = mb.song.tune[t] - note, e = best < 0 ? 999 : mb.song.tune[best] - note;
+            if ((d < 0 ? -d : d) < (e < 0 ? -e : e))
+                best = t;
+        }
+    if (best < 0)
+        return -1;
+    /* it goes where its new note belongs, low to high, and the teeth between move over by one, their pins with them */
+    from = to = best;
+    while (to < MB_TEETH - 1 && mb.song.tune[to + 1] < note)
+        to++;
+    while (to > 0 && to <= from && mb.song.tune[to - 1] > note)
+        to--;
+    f = mbp_lock();
+    for (t = from; t != to; t += to > from ? 1 : -1) {
+        int n = to > from ? t + 1 : t - 1, lo = n < t ? n : t;
+        mb.song.tune[t] = mb.song.tune[n];
+        for (i = 0; i < MB_MAXLEN; i++) {
+            uint32_t w = mb.song.pins[i], two = (w >> lo ^ w >> (lo + 1)) & 1u;
+            mb.song.pins[i] = w ^ (two << lo | two << (lo + 1));
+        }
+    }
+    mb.song.tune[to] = (uint8_t)note;
+    mb_changed();
+    mbp_unlock(f);
+    return to;
+}
+
 void mb_pin(int step, int tooth, int on)
 {
     uint32_t f, b;
@@ -240,17 +281,24 @@ void mb_copy(void)
     phrase(&a, &b);
     clip_n = b - a + 1;
     memcpy(clip, mb.song.pins + a, (uint32_t)clip_n * 4u);
+    memcpy(clip_tune, mb.song.tune, MB_TEETH);
 }
 
 void mb_paste(void)                      /* over what is there, from the cursor; then the cursor after it */
 {
-    int i;
+    int i, t, u;
     uint32_t f = mbp_lock();
-    for (i = 0; i < clip_n && mb.cursor + i < mb.song.len; i++)
-        mb.song.pins[mb.cursor + i] = clip[i];
-    mbp_unlock(f);
-    if (!clip_n)
+    if (!clip_n) {
+        mbp_unlock(f);
         return;
+    }
+    for (i = 0; i < clip_n && mb.cursor + i < mb.song.len; i++)
+        mb.song.pins[mb.cursor + i] = 0;
+    for (i = 0; i < clip_n && mb.cursor + i < mb.song.len; i++)
+        for (t = 0; t < MB_TEETH; t++)   /* by note, not by tooth */
+            if (clip[i] >> t & 1u && (u = mb_tooth_for(clip_tune[t], 1)) >= 0)
+                mb.song.pins[mb.cursor + i] |= 1u << u;
+    mbp_unlock(f);
     mb.cursor = (mb.cursor + i) % mb.song.len;
     mb.sel_a = mb.sel_b = -1;
     mb_changed();

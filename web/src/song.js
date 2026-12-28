@@ -1,8 +1,25 @@
-/* Music Box v2.2.0 - a tune: its SysEx form, MIDI files in and out, WAV */
+/* Music Box v2.2.1 - a tune: its SysEx form, MIDI files in and out, WAV */
 const TEETH = 27, LO = 48, HI = 95, MIN_LEN = 20, MAX_LEN = 128, NAME = 39;
 const NOTE = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const noteName = (n) => NOTE[n % 12] + (Math.floor(n / 12) - 1);
 const HEAD = [0x7D, 0x4D, 0x42];
+
+/* a step's pins as notes, and the tooth for a note: one the tune does not use is tuned to it and put where it belongs, low to high,
+ * as mb_tooth_for in firmware/core/mb_song.c does. -1: every tooth is in use */
+const notesOf = (w, tune) => tune.filter((_, t) => w >>> t & 1);
+function toothFor(s, note) {
+  const at = s.tune.indexOf(note); if (at >= 0) return at;
+  const used = s.pins.reduce((a, w) => a | w, 0); let best = -1;
+  for (let t = 0; t < TEETH; t++) if (!(used >>> t & 1) && (best < 0 || Math.abs(s.tune[t] - note) < Math.abs(s.tune[best] - note))) best = t;
+  if (best < 0) return -1;
+  let to = best; while (to < TEETH - 1 && s.tune[to + 1] < note) to++;
+  if (to === best) while (to > 0 && s.tune[to - 1] > note) to--;
+  for (let t = best; t !== to; t += Math.sign(to - best)) {
+    const n = t + Math.sign(to - best), lo = Math.min(n, t); s.tune[t] = s.tune[n];
+    s.pins = s.pins.map((w) => { const two = (w >>> lo ^ w >>> lo + 1) & 1; return (w ^ (two << lo | two << lo + 1)) >>> 0; });
+  }
+  s.tune[to] = note; return to;
+}
 
 /* p: the whole frame without F0 / F7, as firmware/core/mb_song.c packs it */
 function readSong(p) {

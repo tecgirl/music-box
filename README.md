@@ -1,4 +1,4 @@
-# Music Box v2.2.0 for the M-Vave FM-1
+# Music Box v2.2.1 for the M-Vave FM-1
 
 A cylinder music box that plays in your browser and on the FM-1 synthesizer.
 
@@ -42,9 +42,10 @@ ALGORITHM picks the texture and PRESETS picks the tune, on every page. K1 to K4 
 
 ### Playing and making tunes
 
-- **Pin:** in EDIT, each of the 27 keys is a tooth. A key adds or removes its pin at the current step. OCT− and OCT+ move by a beat.
+- **Pin:** in EDIT, a key adds its note at the current step, or takes it away. The keys play the notes they would on a piano, sharps included. A note the comb doesn't have tunes a tooth the tune isn't using. SELECT moves through the steps.
+- **Octave:** OCT− and OCT+ move the keys down or up an octave, on every page. The comb's range is C3 to B6.
 - **Phrases:** in EDIT, hold SEL and turn SELECT to select. With SEL held, REC copies, PLAY pastes, OCT− clears, and OCT+ selects everything.
-- **Record:** REC, then play along. In the synth or arpeggiator, a note that no tooth has retunes a tooth the tune is not using.
+- **Record:** REC, then play along. A note that no tooth has tunes one the tune isn't using.
 - **New tune:** SEQ, then SEL. **SAVE** keeps it in one of 24 places. A save silences the sound for a moment.
 - **Arpeggiator:** ARP turns it on, and off again from its own page. SEL latches the chord.
 - **Version:** on the lid as it opens, and at the top of the LFO page. The web page shows its own beside the title.

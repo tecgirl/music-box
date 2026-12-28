@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Music Box v2.2.0 - builds web/dist/index.html: one file with the core as WebAssembly in it.
+"""Music Box v2.2.1 - builds web/dist/index.html: one file with the core as WebAssembly in it.
    --firmware musicbox.fwsc puts the FM-1 package in the page too, so that it installs with one button.
    Needs Zig: `pip install ziglang==0.17.0` or ZIG=/path/to/zig."""
 import argparse, base64, os, re, subprocess, tempfile

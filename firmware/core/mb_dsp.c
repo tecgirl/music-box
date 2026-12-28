@@ -1,4 +1,4 @@
-/* Music Box v2.2.0 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
+/* Music Box v2.2.1 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
  *
  * A tooth is a steel cantilever: a strong fundamental and a few inharmonic partials (6.27, 17.5 times it) that die at
  * once. Each partial is a two-pole resonator, struck from rest, so a note starts at zero and never clicks. Plucking a
@@ -33,7 +33,7 @@ static float tone = 1.0f;                /* how bright the pin now striking is *
 typedef struct { uint8_t kind, a; float vel; } ev_t;
 static ev_t q[32];
 static volatile uint32_t q_w, q_r;
-enum { EV_TOOTH, EV_ON, EV_OFF, EV_ALLOFF };
+enum { EV_TOOTH, EV_KEY, EV_ON, EV_OFF, EV_ALLOFF };
 
 #define L0 1447
 #define L1 1789
@@ -337,6 +337,7 @@ static void push(int kind, int a, float vel)
     mbp_unlock(f);
 }
 void mb_pluck_tooth(int t, float vel) { push(EV_TOOTH, t, vel); }
+void mb_key(int note, float vel) { push(EV_KEY, note & 127, vel); }
 void mb_note_on(int note, float vel) { push(EV_ON, note & 127, vel); }
 void mb_note_off(int note) { push(EV_OFF, note & 127, 0.0f); }
 void mb_all_off(void) { push(EV_ALLOFF, 0, 0.0f); }
@@ -353,27 +354,9 @@ static void record_tooth(int t)
 }
 static void record_note(int note)
 {
-    int t, i, spare = -1;
-    uint32_t used = 0;
-    if (!mb.rec || !mb.playing || note < MB_NOTE_LO || note > MB_NOTE_HI)
-        return;
-    for (t = 0; t < MB_TEETH; t++)
-        if (mb.song.tune[t] == note) {
-            record_tooth(t);
-            return;
-        }
-    for (i = 0; i < mb.song.len; i++)
-        used |= mb.song.pins[i];
-    for (t = 0; t < MB_TEETH; t++)       /* the free tooth nearest in pitch */
-        if (!(used >> t & 1u)) {
-            int d = mb.song.tune[t] - note, e = spare < 0 ? 999 : mb.song.tune[spare] - note;
-            if ((d < 0 ? -d : d) < (e < 0 ? -e : e))
-                spare = t;
-        }
-    if (spare >= 0) {
-        mb.song.tune[spare] = (uint8_t)note;
-        record_tooth(spare);
-    }
+    int t;
+    if (mb.rec && mb.playing && (t = mb_tooth_for(note, 1)) >= 0)
+        record_tooth(t);
 }
 
 static void events(void)
@@ -388,6 +371,15 @@ static void events(void)
                 record_tooth(e.a);
             }
             break;
+        case EV_KEY: {
+            int t = mb_tooth_for(e.a, mb.rec && mb.playing);
+            if (t >= 0) {
+                pin_hits(t, e.vel);
+                record_tooth(t);
+            } else
+                strike(e.a, e.a % MB_TEETH, e.vel, 0);
+            break;
+        }
         case EV_ON:
             if (mb.par[P_ARP])
                 held_add(e.a);

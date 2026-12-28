@@ -1,4 +1,4 @@
-# Music Box v2.2.0 - build settings for fm1-base (tools/build.py)
+# Music Box v2.2.1 - build settings for fm1-base (tools/build.py)
 name = "MUSICBOX"
 id_prefix = "FM-1_27"          # this firmware's own package identity: 27 teeth
 usb_manufacturer = "Music Box"

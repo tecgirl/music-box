@@ -1,9 +1,9 @@
-/* Music Box v2.2.0 - the portable core: tunes, sound, mechanism, arpeggiator, screen.
+/* Music Box v2.2.1 - the portable core: tunes, sound, mechanism, arpeggiator, screen.
  * No platform code here: the FM-1 (firmware/app.c) and the browser (web/glue.c) both compile these same files. */
 #pragma once
 #include <stdint.h>
 
-#define MB_VERSION "2.2.0"
+#define MB_VERSION "2.2.1"
 #define MB_TEETH 27
 #define MB_MINLEN 20
 #define MB_MAXLEN 128
@@ -68,6 +68,7 @@ void mb_dsp_init(void);
 void mb_render(float *l, float *r, uint32_t n);
 void mb_panic(void);
 void mb_pluck_tooth(int t, float vel);   /* any context, as the rest of these */
+void mb_key(int note, float vel);        /* a key plucks the comb at a note; one no tooth has sounds all the same */
 void mb_note_on(int note, float vel);    /* the synth: through the arpeggiator when it is on */
 void mb_note_off(int note);
 void mb_all_off(void);
@@ -86,6 +87,7 @@ void mb_song_new(void);
 int mb_song_ok(mb_song_t *s);            /* clamps what can be clamped; 0 = not a song */
 uint32_t mb_pin_hand(int step, int tooth);   /* 30 bits that are this pin's own: how the hand that set it slipped */
 void mb_pin(int step, int tooth, int on);
+int mb_tooth_for(int note, int make);    /* the tooth of a note, or -1; make: tune one the tune does not use to it */
 void mb_set_len(int n);
 void mb_changed(void);
 void mb_copy(void);

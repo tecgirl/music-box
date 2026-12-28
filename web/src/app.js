@@ -1,4 +1,4 @@
-/* Music Box v2.2.0 - the page */
+/* Music Box v2.2.1 - the page */
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const a in p) a in e ? e[a] = p[a] : e.setAttribute(a, p[a]); e.append(...k); return e; };
 const store = { get(k) { try { return localStorage.getItem("musicbox." + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("musicbox." + k, v); } catch { /* a private window */ } } };
@@ -376,9 +376,9 @@ grid.addEventListener("keydown", (e) => {
 });
 const span = () => sel || [cur.s, cur.s], say = (t) => { $("hint").textContent = t; }, stepsW = (n) => `${n} step${n === 1 ? "" : "s"}`;
 $("tsel").onclick = () => { selecting = !selecting; $("tsel").setAttribute("aria-pressed", selecting); $("tsel").classList.toggle("on", selecting); say(selecting ? "Drag across the grid to select a phrase." : "Click to pin again."); if (!selecting) { sel = null; drawGrid(); } };
-$("copy").onclick = () => { const [a, b] = span(); clip = song.pins.slice(a, b + 1); say(`Copied ${stepsW(clip.length)}. Click where it should start, then Paste.`); if (selecting) { selecting = false; $("tsel").classList.remove("on"); $("tsel").setAttribute("aria-pressed", false); } sel = null; cur.s = b + 1 < song.len ? b + 1 : 0; drawGrid(); };
+$("copy").onclick = () => { const [a, b] = span(); clip = song.pins.slice(a, b + 1).map((w) => notesOf(w, song.tune)); say(`Copied ${stepsW(clip.length)}. Click where it should start, then Paste.`); if (selecting) { selecting = false; $("tsel").classList.remove("on"); $("tsel").setAttribute("aria-pressed", false); } sel = null; cur.s = b + 1 < song.len ? b + 1 : 0; drawGrid(); };
 $("cut").onclick = () => { const [a, b] = span(); $("copy").onclick(); cur.s = a; edit((s) => { for (let i = a; i <= b; i++) s.pins[i] = 0; }); say(`Cut ${stepsW(clip.length)}.`); };
-$("paste").onclick = () => { if (!clip) return say("Nothing copied yet. Select a phrase first."); const a = sel ? sel[0] : cur.s, n = Math.min(clip.length, song.len - a); sel = null; edit((s) => { for (let i = 0; i < n; i++) s.pins[a + i] = clip[i]; }); cur.s = (a + n) % song.len; say(`Pasted ${stepsW(n)} at step ${a + 1}${n < clip.length ? "; the rest ran past the end" : ""}.`); };
+$("paste").onclick = () => { if (!clip) return say("Nothing copied yet. Select a phrase first."); const a = sel ? sel[0] : cur.s, n = Math.min(clip.length, song.len - a); sel = null; edit((s) => { for (let i = 0; i < n; i++) s.pins[a + i] = 0; for (let i = 0; i < n; i++) for (const m of clip[i]) { const t = toothFor(s, m); if (t >= 0) s.pins[a + i] = (s.pins[a + i] | 1 << t) >>> 0; } }); cur.s = (a + n) % song.len; say(`Pasted ${stepsW(n)} at step ${a + 1}${n < clip.length ? "; the rest ran past the end" : ""}.`); };
 $("clear").onclick = () => { const [a, b] = span(); edit((s) => { for (let i = a; i <= b; i++) s.pins[i] = 0; }); say(`Cleared ${stepsW(b - a + 1)}.`); };
 $("undo").onclick = () => travel(undoS, redoS); $("redo").onclick = () => travel(redoS, undoS);
 $("spb").append(...[1, 2, 3, 4, 6, 8, 12].map((n) => el("option", { value: n }, String(n)))); $("spb").onchange = (e) => edit((s) => { s.spb = +e.target.value; });
@@ -454,7 +454,7 @@ function showPar() { if (!$("room").matches(":active")) $("room").value = par[2]
 $("play").onclick = async () => { const on = !(st && st[2]); await Engine.start(); sx(7, on ? 1 : 0); };
 $("rew").onclick = () => { const on = st[2]; if (on) sx(7, 0); Engine.send({ t: "rew" }); if (on) sx(7, 1); };
 $("bpm").oninput = (e) => edit((s) => { s.bpm = +e.target.value; });
-$("len").oninput = (e) => { const n = +e.target.value; edit((s) => { while (s.pins.length < n) s.pins.push(tail[s.pins.length] || 0); s.pins.forEach((w, i) => { if (w || i < s.len) tail[i] = w; }); s.pins.length = n; s.len = n; }); };
+$("len").oninput = (e) => { const n = +e.target.value; edit((s) => { while (s.pins.length < n) s.pins.push((tail[s.pins.length] || []).reduce((w, m) => { const t = s.tune.indexOf(m); return t < 0 ? w : (w | 1 << t) >>> 0; }, 0)); s.pins.forEach((w, i) => { if (w || i < s.len) tail[i] = notesOf(w, s.tune); }); s.pins.length = n; s.len = n; }); };
 const tail = [];                          /* a shorter cylinder keeps what fell off, for growing back */
 function setVol(v) { $("vol").value = v; $("volv").textContent = v + "%"; pointers.master.style.transform = `rotate(${v * 2.7 - 135}deg)`; Engine.setVolume(v / 100); store.set("vol", v); }
 $("vol").oninput = (e) => setVol(+e.target.value);

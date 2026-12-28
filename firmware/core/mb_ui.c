@@ -1,4 +1,4 @@
-/* Music Box v2.2.0 - the 240 x 240 screen and the panel */
+/* Music Box v2.2.1 - the 240 x 240 screen and the panel */
 #include "mb.h"
 #include "mb_font.h"
 #include "mb_mem.h"
@@ -1086,12 +1086,14 @@ static void press(int b)
         break;
     case MBB_OCTDN:
     case MBB_OCTUP:
-        if (mb.page == PG_EDIT)
-            cursor(b == MBB_OCTUP ? mb.song.spb : -mb.song.spb, 0);
-        else {
-            char t[16];
+        {
+            char t[24], u[8];
             mb_param(P_OCT, mb.par[P_OCT] + (b == MBB_OCTUP ? 1 : -1));
-            mb_say("Octave", num(t, (int)mb.par[P_OCT] - 2));
+            t[0] = 0;
+            cat(t, note_name(u, key_note(0)));
+            cat(t, " to ");
+            cat(t, note_name(u, key_note(MB_TEETH - 1)));
+            mb_say("Keys:", t);
         }
         break;
     case MBB_SEL:
@@ -1108,6 +1110,7 @@ static void press(int b)
 
 static void key(int k, int down)
 {
+    int n;
     if (!down) {
         if (ui.note[k] >= 0) {
             mb_note_off(ui.note[k]);
@@ -1118,23 +1121,53 @@ static void key(int k, int down)
         return;
     }
     if (mb.page == PG_SYNTH || mb.page == PG_ARP) {   /* a keyboard in semitones */
-        int n = bound(key_note(k), 0, 127);
+        n = bound(key_note(k), 0, 127);
         ui.note[k] = (int8_t)n;
         mb_note_on(n, 0.8f);
         if (mb.par[P_MIDIOUT] && !mb.par[P_ARP])
             mbp_midi(0x90, (uint8_t)n, 100);
         return;
     }
-    ui.note[k] = -1;                     /* else each key is a tooth */
+    ui.note[k] = -1;                     /* else it plucks the comb, at the note it is on a piano */
+    n = bound(key_note(k), 0, 127);
     if (mb.page == PG_EDIT && !mb.rec) {
-        int on = !(mb.song.pins[mb.cursor] >> k & 1u);
-        mb_pin(mb.cursor, k, on);
-        if (!on)
+        int t, had = 0;
+        for (t = 0; t < MB_TEETH; t++)
+            if (mb.song.tune[t] == n && mb.song.pins[mb.cursor] >> t & 1u)
+                mb_pin(mb.cursor, t, 0), had = 1;
+        if (had)
             return;
+        t = mb_tooth_for(n, 1);
+        if (t >= 0)
+            mb_pin(mb.cursor, t, 1);
+        else if (n < MB_NOTE_LO || n > MB_NOTE_HI)
+            mb_say("Out of range:", "C3 to B6");
+        else
+            mb_say("Every tooth", "is in use");
     }
-    if (mb.page == PG_COMB)
-        mb.tooth = k;
-    mb_pluck_tooth(k, 0.8f);
+    if (mb.page == PG_COMB) {            /* the tooth nearest to it */
+        int t, best = 0;
+        for (t = 1; t < MB_TEETH; t++) {
+            int d = mb.song.tune[t] - n, e = mb.song.tune[best] - n;
+            if ((d < 0 ? -d : d) < (e < 0 ? -e : e))
+                best = t;
+        }
+        mb.tooth = best;
+        n = mb.song.tune[best];
+    }
+    mb_key(n, 0.8f);
+}
+
+static uint32_t keys_of(uint32_t teeth)  /* the keys of these teeth's notes, where the keyboard is now */
+{
+    uint32_t m = 0;
+    int t;
+    for (t = 0; t < MB_TEETH; t++) {
+        int k = mb.song.tune[t] - key_note(0);
+        if (teeth >> t & 1u && k >= 0 && k < MB_TEETH)
+            m |= 1u << k;
+    }
+    return m;
 }
 
 void mb_ui_input(uint32_t buttons, uint32_t keys, const int32_t enc[MBE_N])
@@ -1173,5 +1206,5 @@ void mb_ui_input(uint32_t buttons, uint32_t keys, const int32_t enc[MBE_N])
         lit_until = mbp_ms() + 90u;
     } else if (mbp_ms() >= lit_until)
         lit = 0;
-    mb.keys_lit = keys | (mb.page == PG_EDIT ? mb.song.pins[mb.cursor] : mb.page == PG_SYNTH || mb.page == PG_ARP ? 0u : lit);
+    mb.keys_lit = keys | (mb.page == PG_EDIT ? keys_of(mb.song.pins[mb.cursor]) : mb.page == PG_SYNTH || mb.page == PG_ARP ? 0u : keys_of(lit));
 }

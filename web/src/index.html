@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Music Box for FM-1</title>
 <meta name="claude:search" content="A playable 27-tooth cylinder music box in the browser, and the firmware companion for the M-Vave FM-1 synthesizer. Click pins onto a spinning brass cylinder, pick one of five combs, tune every tooth, import and export MIDI, export WAV, and use the on-screen FM-1. Walnut, brass, and dark grey; a music box simulator and step sequencer.">
-<!-- Music Box v2.2.0 -->
+<!-- Music Box v2.2.1 -->
 <style>
 /*FONTS*/
 :root{color-scheme:light;--slate:#28292c;--deep:#191a1c;--edge:#5a5c61;--paper:#e9e7e2;--card:#f5f4f1;--line:#b8b6b1;--brass:#e3b04f;--enamel:#46d3c5;--ink:#1d1e20;--mute:#5d5b57}
@@ -139,8 +139,8 @@ input[type=range]{accent-color:var(--brass);width:100%;height:28px;margin:0}
     <div class="kb" id="kb"></div>
   </div>
   <div class="side"><div>
-    <p>This is the firmware itself, running here: every button does what it does on the hardware. The 27 keys are the 27 teeth. Press ENV to play them as a synth, or ARP for the arpeggiator.</p>
-    <div class="row" style="margin-block:12px" role="group" aria-label="What the keys play"><button id="kteeth">Teeth</button><button id="ksynth">Synth</button><button id="karp">Arpeggiator</button></div>
+    <p>This is the firmware itself, running here: every button does what it does on the hardware. The keys play the comb like a piano, sharps included, and OCT− and OCT+ move them by an octave. Press ENV to play them as a synth, or ARP for the arpeggiator.</p>
+    <div class="row" style="margin-block:12px" role="group" aria-label="What the keys play"><button id="kteeth">Comb</button><button id="ksynth">Synth</button><button id="karp">Arpeggiator</button></div>
     <p>Turn a knob with the wheel, a drag, or arrow keys. Computer keys play too: Z to / and Q to Y are the lower row.</p></div>
     <div class="sliders" id="sliders"></div></div>
 </div></section>

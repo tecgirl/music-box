@@ -1,4 +1,4 @@
-/* Music Box v2.2.0 - the core, tested where it runs fastest: sounds measured, tunes round-tripped, the panel played */
+/* Music Box v2.2.1 - the core, tested where it runs fastest: sounds measured, tunes round-tripped, the panel played */
 #include "../web/glue.c"
 #include <stdio.h>
 #include <stdlib.h>
@@ -6,7 +6,7 @@
 static int fails;
 #define OK(c, ...) do { int o_ = (c); if (!o_) fails++; printf("%s ", o_ ? "ok  " : "FAIL"); printf(__VA_ARGS__); puts(""); } while (0)
 static float buf[44100 * 40], bufr[44100 * 40];
-static void run(int n) { static uint32_t t; int d = 0; while (d < n) { int m = n - d > 256 ? 256 : n - d; w_render((uint32_t)m); memcpy(buf + d, L, (size_t)m * 4); memcpy(bufr + d, R, (size_t)m * 4); d += m; now = ++t * 6; } }
+static void run(int n) { int d = 0; while (d < n) { int m = n - d > 256 ? 256 : n - d; w_render((uint32_t)m); memcpy(buf + d, L, (size_t)m * 4); memcpy(bufr + d, R, (size_t)m * 4); d += m; now += 6; } }
 static double goertz(const float *x, int n, double f) { double c = 2 * cos(2 * M_PI * f / 44100), a = 0, b = 0; for (int i = 0; i < n; i++) { double w = 0.5 - 0.5 * cos(2 * M_PI * i / n), y = x[i] * w + c * a - b; b = a; a = y; } return sqrt(a * a + b * b - c * a * b) * 4 / n; }
 static double pitch(const float *x, int n, double f) { double best = 0, at = 0; for (double c = -60; c <= 60; c += 1) { double g = goertz(x, n, f * pow(2, c / 1200)); if (g > best) { best = g; at = c; } } return at; }
 static double peak(int n) { double p = 0; for (int i = 0; i < n; i++) p = fmax(p, fabs(buf[i])); return p; }
@@ -74,12 +74,12 @@ int main(void)
     /* the panel: a new tune, pinned by keys, copied, pasted, tuned, saved, found again */
     memset(w_user, 0, sizeof w_user);
     quiet(); tap(MBB_SEQ); shot("/tmp/mb/songs.ppm"); tap(MBB_SEL); OK(mb.page == PG_EDIT && mb.slot == MB_NPRESET && !mb.song.pins[0], "SEQ, SEL: a new tune in the first empty place");
-    w_keys(1u << 3 | 1u << 7); w_input(now += 20); w_keys(0); w_input(now += 20); OK(mb.song.pins[0] == (1u << 3 | 1u << 7), "two keys pin two teeth");
-    w_keys(1u << 3); w_input(now += 20); w_keys(0); w_input(now += 20); OK(mb.song.pins[0] == 1u << 7, "the key again takes the pin out");
+    w_keys(1u << 3 | 1u << 7); w_input(now += 20); w_keys(0); w_input(now += 20); { int a = mb_tooth_for(56, 0), b = mb_tooth_for(60, 0); OK(a >= 0 && b >= 0 && mb.song.pins[0] == (1u << a | 1u << b), "keys 4 and 8 pin G#3 and C4"); }
+    w_keys(1u << 3); w_input(now += 20); w_keys(0); w_input(now += 20); OK(mb.song.pins[0] == 1u << mb_tooth_for(60, 0), "the key again takes the pin out");
     w_enc(MBE_SELECT, 1); w_input(now += 20); w_keys(1u << 9); w_input(now += 20); w_keys(0); w_input(now += 20); w_enc(MBE_SELECT, -1); w_input(now += 20);
     w_btn(1u << MBB_SEL); w_input(now += 20); w_enc(MBE_SELECT, 1); w_input(now += 20); w_btn(1u << MBB_SEL | 1u << MBB_REC); w_input(now += 20); shot("/tmp/mb/edit_sel.ppm"); w_btn(0); w_input(now += 20);
     w_enc(MBE_SELECT, 3); w_input(now += 20); w_btn(1u << MBB_SEL); w_input(now += 20); w_btn(1u << MBB_SEL | 1u << MBB_PLAY); w_input(now += 20); w_btn(0); w_input(now += 20);
-    OK(mb.song.pins[4] == 1u << 7 && mb.song.pins[5] == 1u << 9 && !mb.playing, "a phrase copied and pasted at step 5");
+    OK(mb.song.pins[4] == 1u << mb_tooth_for(60, 0) && mb.song.pins[5] == 1u << mb_tooth_for(62, 0) && !mb.playing, "a phrase copied and pasted at step 5");
     tap(MBB_GLO); w_enc(MBE_SELECT, 7); w_input(now += 20); { int n = mb.song.tune[mb.tooth]; w_enc(MBE_K2, 1); w_input(now += 20); OK(mb.song.tune[mb.tooth] == n + 1, "tooth %d up a semitone to %d", mb.tooth + 1, n + 1); } shot("/tmp/mb/comb.ppm");
     tap(MBB_SAVE); OK(!mb.dirty && w_user[0].len == 64, "SAVE keeps it"); mb_song_load(0); mb_song_load(MB_NPRESET); OK(mb.song.pins[4] == 1u << 7, "and it loads");
     w_enc(MBE_PRESET, 1); mb_pin(0, 1, 1); w_input(now += 20); OK(mb.slot == MB_NPRESET, "unsaved: the first turn of PRESET only warns"); w_enc(MBE_PRESET, 1); w_input(now += 20); OK(mb.slot == MB_NPRESET + 1, "the second goes");
@@ -94,13 +94,19 @@ int main(void)
     quiet(); mb_param(P_MIDIOUT, 0); mb_param(P_CLOCK, 1); mb_midi_in(0xFA, 0, 0); { int s = 0; double next = 0; int turns = 0, last = 0; for (int b = 0; b < 44100 * 20 / 64; b++) { while (s >= next) { mb_midi_in(0xF8, 0, 0); next += 44100 * 60.0 / 100 / 24; } w_render(64); s += 64; if (mb.step < last) turns++; last = mb.step; } double got = turns * mb.song.len + mb.step + mb.phase / 4294967296.0, want = 20 * 100 / 60.0 * mb.song.spb; OK(fabs(got - want) < 0.75 && abs(mb.song.bpm - 100) <= 1, "MIDI clock at 100: %d bpm, %.2f steps for %.2f", mb.song.bpm, got, want); mb_midi_in(0xFC, 0, 0); OK(!mb.playing, "and Stop stops"); } mb_param(P_CLOCK, 0);
     /* recording: a note no tooth has retunes a spare one */
     quiet(); mb_song_new(); mb_play(1); mb.rec = 1; run(1000); mb_note_on(61, 1); run(1000); { int t; for (t = 0; t < 27 && mb.song.tune[t] != 61; t++); int s = -1; for (int i = 0; i < 64; i++) if (t < 27 && mb.song.pins[i] >> t & 1) s = i; OK(t < 27 && s >= 0, "recorded C#4 on tooth %d at step %d", t + 1, s); } mb.rec = 0;
+    /* the keys are a piano's: every page, every octave, and the comb stays in order as teeth are tuned to them */
+    { static const int PG[] = {PG_BOX, PG_SOUND, PG_SONGS, PG_LINK}; for (int p = 0; p < 4; p++) for (int o = 0; o < 3; o++) for (int k = 0; k < 27; k += 5) { quiet(); mb_song_load(0); mb_param(P_SPACE, 0); mb.page = PG[p]; mb_param(P_OCT, 2); for (int i = 0; i < 1; i++) tap(o == 0 ? MBB_OCTDN : MBB_OCTUP); if (o == 1) tap(MBB_OCTDN); double f = 440 * pow(2, (53 + k + 12 * (o == 0 ? -1 : o == 1 ? 0 : 1) - 69) / 12.0); w_keys(1u << k); w_input(now += 20); w_keys(0); w_input(now += 20); run(2048); run(16384); double at = goertz(buf, 16384, f), up = goertz(buf, 16384, f * pow(2, 1 / 12.0)), dn = goertz(buf, 16384, f / pow(2, 1 / 12.0)), lo = goertz(buf, 16384, f / 2); OK(at > 4 * up && at > 4 * dn && at > 4 * lo, "page %d octave %d key %d: %.1f Hz", PG[p], o, k, f); } }
+    { quiet(); mb_song_new(); mb.page = PG_EDIT; mb_param(P_OCT, 2); for (int k = 0; k < 26; k++) { mb.cursor = k; w_keys(1u << k); w_input(now += 20); w_keys(0); w_input(now += 20); }
+      int bad = 0; for (int k = 0; k < 26; k++) { int n = 0, t; for (t = 0; t < 27; t++) if (mb.song.pins[k] >> t & 1u) n++, bad += mb.song.tune[t] != 53 + k; bad += n != 1; } for (int t = 1; t < 27; t++) bad += mb.song.tune[t] < mb.song.tune[t - 1]; OK(!bad, "26 semitones pinned one after another: %d wrong", bad);
+      mb.cursor = 1; mb.sel_a = 0; mb.sel_b = 3; mb_copy(); mb_clear_phrase(); mb.cursor = 0; mb_param(P_OCT, 4); w_keys(1u << 3); w_input(now += 20); w_keys(0); w_input(now += 20); mb.cursor = 40; mb_paste(); for (int k = 0; k < 4; k++) { int t = mb_tooth_for(53 + k, 0); bad += t < 0 || mb.song.pins[40 + k] != 1u << t; } OK(!bad, "a phrase pasted after teeth moved keeps its notes");
+      mb.cursor = 5; mb_param(P_OCT, 2); w_input(now += 20); OK(mb.keys_lit == 1u << 5, "the light is on the key that was pressed"); mb_param(P_OCT, 3); w_input(now += 20); OK(!mb.keys_lit, "and not on another when the keys have moved"); }
     /* scales keep 27 teeth in range */
     for (int lo = 48; lo <= 95; lo++) { mb.page = PG_COMB; mb.song.tune[0] = (uint8_t)lo; for (int k = 0; k < 5; k++) { w_enc(MBE_K4, 1); w_input(now += 20); } for (int t = 0; t < 27; t++) if (mb.song.tune[t] < 48 || mb.song.tune[t] > 95 || (t && mb.song.tune[t] < mb.song.tune[t - 1])) { OK(0, "scale from %d tooth %d", lo, t); break; } tap(MBB_GLO); }
     /* the pages */
     quiet(); mb_song_load(3); tap(MBB_FX); shot("/tmp/mb/sound.ppm"); tap(MBB_ENV); shot("/tmp/mb/synth.ppm"); tap(MBB_LFO); shot("/tmp/mb/link.ppm"); tap(MBB_EDIT); shot("/tmp/mb/edit.ppm");
     tap(MBB_HOME); mb_song_load(5); mb_play(1); run(9000); for (int x = 0; x < 5; x++) for (int k = 0; k < 2; k++) { mb.song.tex = (uint8_t)x; mb_set_len(k ? 128 : 20); run(3000); sprintf(f, "/tmp/mb/tex%d_%d.ppm", x, k);  shot(f); }
     /* HOME: the box has the screen to itself; a knob brings its strip up, and it goes again by itself */
-    { quiet(); now += 9000; for (int i = 0; i < 12; i++) w_draw(); uint16_t whole = mb_fb[215 * 240 + 120]; shot("/tmp/mb/home.ppm"); w_enc(MBE_K1, 1); { int sp = mb.par[P_SPACE], ag = mb.par[P_AGE]; w_enc(MBE_K3, 4); w_input(now += 20); OK(mb.par[P_SPACE] > sp && mb.par[P_AGE] == ag, "HOME, K3: the room"); } for (int i = 0; i < 12; i++) w_draw(); shot("/tmp/mb/home_k.ppm"); uint16_t strip = mb_fb[238 * 240 + 3]; now += 3000; for (int i = 0; i < 12; i++) w_draw(); OK(mb_fb[215 * 240 + 120] == whole && mb_fb[238 * 240 + 3] != strip, "the knobs' strip comes and goes"); }
+    { quiet(); now += 9000; w_input(now); for (int i = 0; i < 12; i++) w_draw(); uint16_t whole = mb_fb[215 * 240 + 120]; shot("/tmp/mb/home.ppm"); w_enc(MBE_K1, 1); { int sp = mb.par[P_SPACE], ag = mb.par[P_AGE]; w_enc(MBE_K3, 4); w_input(now += 20); OK(mb.par[P_SPACE] > sp && mb.par[P_AGE] == ag, "HOME, K3: the room"); } for (int i = 0; i < 12; i++) w_draw(); shot("/tmp/mb/home_k.ppm"); uint16_t strip = mb_fb[238 * 240 + 3]; now += 3000; for (int i = 0; i < 12; i++) w_draw(); OK(mb_fb[215 * 240 + 120] == whole && mb_fb[238 * 240 + 3] != strip, "the knobs' strip comes and goes"); }
     { static mb_song_t a; quiet(); mb_song_load(6); w_input(now += 5000); for (int i = 0; i < 12; i++) w_draw(); shot("/tmp/mb/long1.ppm"); a = mb.song; strcpy(a.name, "An Exceptionally Long Name, 39 In Total"); uint32_t n = mb_song_pack(&a, 0x7F, in); w_sysex(n); mb.song.bpm = 288; mb.dirty = 1; w_draw(); shot("/tmp/mb/long2.ppm"); mb.page = PG_SONGS; w_draw(); shot("/tmp/mb/long3.ppm"); }
     /* switching on: shut, opening, open; a key opens it at once */
     { extern uint8_t lid_state(int); quiet(); mb_song_load(0); static const int T[5] = {0, 1950, 2250, 2550, 3100}; lid_state(0); int open = 1; for (int i = 0; i < 5; i++) { w_input(now + (i ? T[i] - T[i - 1] : 0)); w_draw(); char f[40]; sprintf(f, "/tmp/mb/lid%d.ppm", i); shot(f); open = lid_state(-1); if (i < 4) OK(open == 1, "lid at %d ms: opening", T[i]); } OK(open == 2, "and open"); lid_state(0); w_draw(); w_enc(MBE_K2, 0); w_btn(1u << MBB_OCTUP); w_input(now += 20); w_btn(0); w_input(now += 20); OK(lid_state(-1) == 2, "any key opens it"); }
