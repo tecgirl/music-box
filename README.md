@@ -1,10 +1,10 @@
-# Music Box v3.1.0 for the M-Vave FM-1
+# Music Box v3.1.1 for the M-Vave FM-1
 
 A cylinder music box that plays in your browser and on the FM-1 synthesizer.
 
 ### [Open the Music Box](https://tecgirl.github.io/music-box/)
 
-- **Sixteen tunes** already on the cylinder, from Für Elise to Daisy Bell
+- **Sixteen tunes** already on the cylinder, from 18 seconds of Greensleeves to a minute and a half of Mozart
 - **Five combs:** Single comb, Mandolin, Pianoforte, Harp-Aeolian, and Zither
 - **Pin your own:** 27 teeth, each tuned to any note you like, on a cylinder of 20 to 128 steps
 - **MIDI files** in and out, and your tune as a WAV
@@ -65,7 +65,7 @@ ALGORITHM picks the texture and PRESETS picks the tune, on every page. K1 to K4 
 
 A tune is 20 to 128 steps around the cylinder, and up to 7 turns: 896 steps, or nearly 2 minutes at 120 bpm with 4 steps a beat. As a turn ends the cylinder moves along a little, as on the long-playing boxes of the 1800s, and the next turn's pins come under the teeth. All the turns share the 27 teeth. A step can hold any number of the 27 teeth, and each tooth can be any semitone from C3 to B6, set separately for every tune.
 
-The sixteen presets are public-domain works, arranged for 27 teeth: Für Elise, Canon in D, Clair de Lune, The Blue Danube, Eine kleine Nachtmusik, Ave Maria, Dance of the Sugar Plum Fairy, Greensleeves, Amazing Grace, Brahms' Lullaby, Ode to Joy, A Musical Snuffbox, In the Hall of the Mountain King, Gymnopédie No. 1, Daisy Bell, and Carol of the Bells. All but two were read from or checked against scores: Mutopia Project; the Belaieff edition for the Snuffbox; Leontovych's own Ukrainian setting for the Carol (not the 1936 English arrangement, which is under copyright); and John Chambers' transcription for Daisy Bell. Sugar Plum Fairy and Ode to Joy were written without a score to check against.
+The sixteen presets are public-domain works, arranged for 27 teeth: Für Elise, Canon in D, Clair de Lune, The Blue Danube, Eine kleine Nachtmusik, Ave Maria, Dance of the Sugar Plum Fairy, Greensleeves, Amazing Grace, Brahms' Lullaby, Ode to Joy, A Musical Snuffbox, In the Hall of the Mountain King, Gymnopédie No. 1, Daisy Bell, and Carol of the Bells. Six of them take several turns: Für Elise, the Canon, Clair de Lune, Eine kleine Nachtmusik, Sugar Plum Fairy, and the Carol. All but one were read from or checked against scores: Mutopia Project (its edition of the Canon is by Michael Fischer v. Mollard, CC BY 4.0); the Eulenburg orchestral score for Sugar Plum Fairy; the Belaieff edition for the Snuffbox; Leontovych's own Ukrainian setting for the Carol (not the 1936 English arrangement, which is under copyright); and John Chambers' transcription for Daisy Bell. Ode to Joy was written without a score to check against.
 
 ## Source
 

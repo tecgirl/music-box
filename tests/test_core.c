@@ -1,4 +1,4 @@
-/* Music Box v3.1.0 - the core, tested where it runs fastest: sounds measured, tunes round-tripped, the panel played */
+/* Music Box v3.1.1 - the core, tested where it runs fastest: sounds measured, tunes round-tripped, the panel played */
 #include "../web/glue.c"
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,13 +57,13 @@ int main(void)
     /* length moves the wheel, a shorter tune keeps what fell off until saved */
     quiet(); mb_song_load(1); { uint32_t was = mb.song.pins[100]; mb_set_len(5); OK(mb.song.len == 20, "length stops at 20"); mb_set_len(500); OK(mb.song.len == 128 && mb.song.pins[100] == was, "and at 128, the pins still there"); }
     /* long names, and what 1.5 stored and sent */
-    { static mb_song_t a, b; mb_song_load(0); a = mb.song; strcpy(a.name, "An Exceptionally Long Name, 39 In Total"); uint32_t n = mb_song_pack(&a, 0x7F, in); w_sysex(n); OK(strlen(a.name) == 39 && !strcmp(mb.song.name, a.name), "a name of 39 characters arrives whole");
+    { static mb_song_t a, b; mb_song_load(3); a = mb.song; strcpy(a.name, "An Exceptionally Long Name, 39 In Total"); uint32_t n = mb_song_pack(&a, 0x7F, in); w_sysex(n); OK(strlen(a.name) == 39 && !strcmp(mb.song.name, a.name), "a name of 39 characters arrives whole");
       b = mb.song; memset(b.name, 0, 40); strcpy(b.name, "Old Friend"); a = b; b.turns = 0; memmove((char *)&b + 24, (char *)&b + 40, 588 - 40); memset((char *)&b + 572, 0xA5, sizeof b - 572); OK(mb_song_kept(&b, 572) && !memcmp(&a, &b, sizeof a), "a tune stored by 1.5 opens");
       b = a; b.turns = 0; memset((char *)&b + 588, 0xA5, sizeof b - 588); OK(mb_song_kept(&b, 588) && !memcmp(&a, &b, sizeof a), "a tune stored by 1.6 to 2.2 opens"); OK(mb_song_bytes(&a) == 588, "and is still stored in 588 bytes"); b = a; OK(!mb_song_kept(&b, 600) && !mb_song_kept(&b, -1), "nothing else does");
       n = mb_song_pack(&a, 0x7F, in); memmove(in + 5 + 30, in + 5 + 46, n - 51); n -= 16; in[5] = 1; in[n - 1] = (in[n - 1] + 127) & 127; w_sysex(n); OK(!memcmp(&a, &mb.song, sizeof a), "and one sent by 1.5"); }
     /* SysEx round trip, and damage refused */
     for (int i = 0; i < MB_NPRESET; i++) {
-        static mb_song_t a; mb_song_load(i); a = mb.song; uint8_t *p = w_pack(-1); uint32_t n = p[0] | (uint32_t)p[1] << 8; static uint8_t c[700]; memcpy(c, p + 2, n);
+        static mb_song_t a; mb_song_load(i); if (mb.song.turns > 1) continue;    /* long ones go in parts: below */ a = mb.song; uint8_t *p = w_pack(-1); uint32_t n = p[0] | (uint32_t)p[1] << 8; static uint8_t c[700]; memcpy(c, p + 2, n);
         int clean = n <= 640; for (uint32_t k = 0; k < n; k++) clean &= c[k] < 128;
         mb_song_load((i + 1) % MB_NPRESET); sx_n = 0; memcpy(in, c, n); w_sysex(n);
         OK(clean && !memcmp(&a, &mb.song, sizeof a) && sx[6] == 0, "SysEx %s: %u bytes, back the same", a.name, n);
@@ -100,7 +100,7 @@ int main(void)
       for (int i = 0; i < 896; i++) mb_pin(i, i % 27, 1); mb_play(1); int last = -1, bad = 0, seen = 0, round = 0; uint32_t was[27]; memcpy(was, (void *)mb.plucks, sizeof was);
       for (int i = 0; i < 44100 * 32 && round < 2; i++) { w_render(32); if (mb.step != last) { if (last >= 0 && mb.step != (last + 1) % 896) bad++; if (mb.step == 0) round++; last = mb.step; seen++; for (int t = 0; t < 27; t++) { if ((mb.plucks[t] != was[t]) != (t == last % 27)) bad++; was[t] = mb.plucks[t]; } } }
       OK(round == 2 && seen == 897 && !bad, "every step of every turn once, in order, then round again: %d steps, %d wrong", seen, bad); mb_play(0);
-      strcpy(mb.song.name, "Seven Turns"); static mb_song_t a, b; a = mb.song; OK(sizeof a <= 3840 && mb_song_bytes(&a) == sizeof a, "%u bytes: it fits an FM-1's place", (unsigned)sizeof a); OK(!mb_song_save(MB_NPRESET + 5), "saved"); mb_song_load(0); OK(mb.song.turns == 1 && !mb.song.pins[200], "a preset has one turn"); mb_song_load(MB_NPRESET + 5); OK(!memcmp(&a, &mb.song, sizeof a), "and it comes back whole");
+      strcpy(mb.song.name, "Seven Turns"); static mb_song_t a, b; a = mb.song; OK(sizeof a <= 3840 && mb_song_bytes(&a) == sizeof a, "%u bytes: it fits an FM-1's place", (unsigned)sizeof a); OK(!mb_song_save(MB_NPRESET + 5), "saved"); mb_song_load(0); OK(mb.song.turns == 5 && mb_steps(&mb.song) == 540 && mb.song.pins[539 - 1], "a preset can have several turns"); mb_song_load(MB_NPRESET + 5); OK(!memcmp(&a, &mb.song, sizeof a), "and it comes back whole");
       b = a; b.turns = 3; mb_song_ok(&b); { static mb_song_t c; c = b; memset((char *)&c + mb_song_bytes(&b), 0x5A, sizeof c - mb_song_bytes(&b)); OK(mb_song_kept(&c, (int)mb_song_bytes(&b)) && !memcmp(&b, &c, sizeof b), "three turns from a store: %u bytes", mb_song_bytes(&b)); }
       /* over a cable: fetched in parts, sent back in parts */
       static uint8_t msg[MB_WIRE]; uint32_t mn = 0; int parts = 1, k; for (k = 0; k < parts; k++) { const uint8_t ask[] = {0x7D, 0x4D, 0x42, 13, 0x7F, (uint8_t)k}; memcpy(in, ask, 6); w_sx_n(); w_sysex(6); uint32_t g = w_sx_n(); OK(g <= 642 && sx[4] == 11 && sx[5] == k, "part %d: %u bytes", k, g); parts = sx[6]; memcpy(msg + mn, sx + 7, g - 8); mn += g - 8; }

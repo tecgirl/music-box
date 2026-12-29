@@ -1,4 +1,4 @@
-/* Music Box v3.1.0 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
+/* Music Box v3.1.1 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
  *
  * A tooth is a steel cantilever: a strong fundamental and a few inharmonic partials (6.27, 17.5 times it) that die at
  * once. Each partial is a two-pole resonator, struck from rest, so a note starts at zero and never clicks. Plucking a
@@ -538,8 +538,9 @@ static void mechanism(uint32_t n)
             k = k < 0.0f ? 0.0f : k > 2.0f ? 2.0f : k;
             inc = (uint32_t)((float)inc * k);
             ext_target -= (float)inc * (float)n * (1.0f / 4294967296.0f);
-            if (ext_target < -2.0f || ext_target > 4.0f)
-                ext_target = 0.0f;
+            float beat = mb.song.spb > 4 ? (float)mb.song.spb : 4.0f;
+            if (ext_target < -0.5f * beat || ext_target > beat)
+                ext_target = 0.0f;       /* a beat out: start afresh from here */
         }
         was = mb.phase;
         mb.phase += inc * n;

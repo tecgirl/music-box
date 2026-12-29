@@ -1,4 +1,4 @@
-/* Music Box v3.1.0 - the 240 x 240 screen and the panel */
+/* Music Box v3.1.1 - the 240 x 240 screen and the panel */
 #include "mb.h"
 #include "mb_font.h"
 #include "mb_mem.h"

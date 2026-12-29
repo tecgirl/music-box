@@ -1,4 +1,4 @@
-/* Music Box v3.1.0 - a tune: its SysEx form, MIDI files in and out, WAV */
+/* Music Box v3.1.1 - a tune: its SysEx form, MIDI files in and out, WAV */
 const TEETH = 27, LO = 48, HI = 95, MIN_LEN = 20, MAX_LEN = 128, MAX_TURNS = 7, NAME = 39;
 const NOTE = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const noteName = (n) => NOTE[n % 12] + (Math.floor(n / 12) - 1);

@@ -1,4 +1,4 @@
-/* Music Box v3.1.0 - tunes: loading, editing, saving, and the SysEx they travel in */
+/* Music Box v3.1.1 - tunes: loading, editing, saving, and the SysEx they travel in */
 #include "mb.h"
 #include "mb_mem.h"
 
@@ -125,12 +125,12 @@ static int fetch(int slot, mb_song_t *s)
         memset(s, 0, sizeof *s);
         name_put(s->name, p->name);
         s->len = p->len;
-        s->turns = 1;
+        s->turns = p->turns;
         s->spb = p->spb;
         s->tex = p->tex;
         s->bpm = p->bpm;
         memcpy(s->tune, p->tune, MB_TEETH);
-        memcpy(s->pins, p->pins, p->len * 4u);
+        memcpy(s->pins, p->pins, (uint32_t)mb_steps(s) * 4u);
         return 1;
     }
     return mbp_load(slot - MB_NPRESET, s) == 0 && mb_song_ok(s);

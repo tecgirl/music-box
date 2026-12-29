@@ -1,4 +1,4 @@
-/* Music Box v3.1.0 - the page, used as a person would: node tests/web_test.js [stock.fwsc]   (needs puppeteer-core and Chrome) */
+/* Music Box v3.1.1 - the page, used as a person would: node tests/web_test.js [stock.fwsc]   (needs puppeteer-core and Chrome) */
 const pp = require("puppeteer-core"), fs = require("fs"), http = require("http"), path = require("path"), os = require("os");
 const root = path.join(__dirname, "../web/dist"), dl = fs.mkdtempSync(path.join(os.tmpdir(), "mb-"));
 let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? "ok  " : "FAIL", t); }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,18 +14,18 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? "ok  " : "FAI
   const txt = (s) => p.$eval(s, (e) => e.textContent), count = (s) => s.pins.reduce((a, w) => a + w.toString(2).replace(/0/g, "").length, 0);
   /* inside the page's own script */
   const inside = (fn, ...x) => p.evaluate((c) => window.T(c), `(${fn})(...${JSON.stringify(x)})`);
-  let s0 = await draft(); ok(s0.name === "Fur Elise" && count(s0) === 110, "opens on Für Elise"); ok(!/\*/.test(await txt("#save")), "and it is not marked as changed");
+  let s0 = await draft(); ok(s0.name === "Fur Elise" && count(s0) === 394, "opens on Für Elise"); ok(!/\*/.test(await txt("#save")), "and it is not marked as changed");
   { const v = fs.readFileSync(path.join(__dirname, "../firmware/core/mb.h"), "utf8").match(/MB_VERSION "([^"]+)"/)[1]; ok(await txt("#ver") === "v" + v, "the page shows the firmware's own version, " + await txt("#ver")); }
   ok(await p.$eval(".by", (e) => e.textContent.trim()) === "Made with <3 by tecgirl" && await p.$eval(".by a", (e) => e.href) === "https://tecgirl.me/", "the byline, and its link");
   /* the lid: a click opens it, and pins nothing; then it is out of the way */
-  await p.click("#cyl"); await wait(200); ok(!/\*/.test(await txt("#save")) && count(await draft()) === 110, "a click on the shut lid opens it, and adds no pin");
+  await p.click("#cyl"); await wait(200); ok(!/\*/.test(await txt("#save")) && count(await draft()) === 394, "a click on the shut lid opens it, and adds no pin");
   { await p.click("#presets li:nth-child(7) button"); await wait(300); const f = await p.$eval("#name", (e) => [e.value, e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight]); ok(f[0] === "Dance of the Sugar Plum Fairy" && f[1], "the longest name shows whole"); await p.click("#presets li:nth-child(1) button"); await wait(300); await p.evaluate(() => scrollTo(0, 0)); }
   /* sound */
   await p.click("#play"); await wait(1500); ok(await txt("#play") === "Stop", "Play turns to Stop"); ok(errs.length === 0, "sound runs in the worklet " + errs); await p.click("#play"); await wait(200);
   ok(await txt("#roomv") === "31", "Room starts at 31"); await p.evaluate(() => { const a = document.querySelector("#room"); a.value = 127; a.dispatchEvent(new Event("input")); }); await wait(200); ok(await txt("#roomv") === "100", "and goes to 100");
   /* the cylinder: a click pins, a second click unpins */
   await p.click("#rew"); await wait(150); const r = await (await p.$("#cyl")).boundingBox();
-  await p.mouse.click(r.x + r.width * .25, r.y + r.height * .4); await wait(200); let s1 = await draft(); ok(Math.abs(count(s1) - 110) === 1, "a click on the cylinder changes one pin");
+  await p.mouse.click(r.x + r.width * .25, r.y + r.height * .4); await wait(200); let s1 = await draft(); ok(Math.abs(count(s1) - 394) === 1, "a click on the cylinder changes one pin");
   await p.mouse.click(r.x + r.width * .25, r.y + r.height * .4); await wait(200); ok(JSON.stringify((await draft()).pins) === JSON.stringify(s0.pins), "the same click again puts it back");
   /* grid: draw, phrase copy and paste, undo, redo */
   await p.click("#fresh"); await wait(200); await p.click("#fresh"); await wait(900); ok((await draft()).name === "New Tune", "New tune, after asking about the changes");

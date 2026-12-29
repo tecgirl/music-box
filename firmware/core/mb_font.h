@@ -1,4 +1,4 @@
-/* Music Box v3.1.0 - made by tools/gen_font.py from DM Mono and Grenze Gotisch, SIL OFL 1.1 */
+/* Music Box v3.1.1 - made by tools/gen_font.py from DM Mono and Grenze Gotisch, SIL OFL 1.1 */
 #pragma once
 typedef struct { uint16_t at; uint8_t w, h, adv; int8_t x, y; } glyph_t;
 typedef struct { const glyph_t *g; const uint8_t *px; uint8_t line; } font_t;

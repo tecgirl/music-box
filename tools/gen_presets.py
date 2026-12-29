@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Music Box v3.1.0 - preset cylinders.
+"""Music Box v3.1.1 - preset cylinders.
 
-Each tune is written as voices in a small notation and checked: bars add up, 20..128 steps, at most 27 different
+Each tune is written as voices in a small notation and checked: bars add up, 20..128 steps a turn, 1..7 turns, at most 27 different
 pitches, all inside C3..B6. Only public-domain compositions live here (read from public-domain
-scores: Mutopia Project; Belaieff for Lyadov; Wikimedia Commons for Leontovych; J. Chambers' transcription for Daisy Bell; the
+scores: Mutopia Project (the Canon's by Michael Fischer v. Mollard, CC BY 4.0); Eulenburg for Tchaikovsky; Belaieff for Lyadov; Wikimedia Commons for Leontovych; J. Chambers' transcription for Daisy Bell; the
 arrangements for 27 teeth are this project's own).
 
 Notation: NOTE:steps, chords with +, "." is a rest, "|" checks a bar line. A length stays until the next one.
@@ -45,7 +45,7 @@ def arp(chords, pattern):
     return " ".join(out)
 
 T = []
-def tune(name, title, by, bpm, spb, bar, voices, tex=0, pickup=0, tr=0, length=None, year=""):
+def tune(name, title, by, bpm, spb, bar, voices, tex=0, pickup=0, tr=0, length=None, year="", turns=1):
     pins, end = {}, 0
     for v in voices:
         ev, e = voice(v, bar, pickup, name)
@@ -53,8 +53,8 @@ def tune(name, title, by, bpm, spb, bar, voices, tex=0, pickup=0, tr=0, length=N
         for s, m in ev:
             pins.setdefault(s, set()).add(m + tr)
     n = length or end
-    if not 20 <= n <= 128:
-        raise SystemExit(f"{name}: {n} steps")
+    if n % turns or not 20 <= n // turns <= 128 or not 1 <= turns <= 7:
+        raise SystemExit(f"{name}: {n} steps on {turns} turns")
     if max(pins) >= n:
         raise SystemExit(f"{name}: a note at {max(pins)} past the end {n}")
     pit = sorted({m for s in pins.values() for m in s})
@@ -71,37 +71,65 @@ def tune(name, title, by, bpm, spb, bar, voices, tex=0, pickup=0, tr=0, length=N
             pit.append(m)
     pit.sort()
     words = [sum(1 << pit.index(m) for m in pins.get(s, ())) for s in range(n)]
-    T.append(dict(name=name, title=title, by=by, year=year, bpm=bpm, spb=spb, tex=tex, len=n, tune=pit, pins=words, used=used))
+    T.append(dict(name=name, title=title, by=by, year=year, bpm=bpm, spb=spb, tex=tex, len=n // turns, turns=turns, tune=pit, pins=words, used=used))
 
 STD, MANDO, PIANO, HARP, ZITHER = range(5)
 
-# ---------------------------------------------------------------- Beethoven, WoO 59 (1810). A minor, up a third
-tune("Fur Elise", "Für Elise", "Beethoven", 70, 4, 6, ["""
- E5:1 D#5 | E5 D#5 E5 B4 D5 C5 | A4:3 C4:1 E4 A4 | B4:3 E4:1 G#4 B4 | C5:3 E4:1 E5 D#5
- | E5 D#5 E5 B4 D5 C5 | A4:3 C4:1 E4 A4 | B4:3 E4:1 C5 B4 | A4:3 B4:1 C5 D5
- | E5:3 G4:1 F5 E5 | D5:3 F4:1 E5 D5 | C5:3 E4:1 D5 C5 | B4:3 E4:1 E5:2 | .:1 E5 E6:3 D#5:1 | E5:3 D#5:1 E5 D#5
- | E5 D#5 E5 B4 D5 C5 | A4:3 C4:1 E4 A4 | B4:3 E4:1 C5 B4 | A4:4 ""","""
- .:2 | .:6 | A3:1 E4 A4 .:3 | E3:1 . G#3 .:3 | A3:1 E4 A4 .:3 | .:6 | A3:1 E4 A4 .:3 | E3:1 . G#3 .:3 | A3:1 E4 A4 .:3
- | C3+C4:1 G3 C4 .:3 | G3:1 . B3 .:3 | A3:1 E3 A3 .:3 | E3:1 . E4 .:3 | .:6 | .:6
- | .:6 | A3:1 E4 A4 .:3 | E3:1 . G#3 .:3 | A3:1 E3 A3 . """], tex=STD, pickup=2, tr=3, year="1810")
+# ---------------------------------------------------------------- Beethoven, WoO 59 (1810), up a third: the theme twice, the C major episode, the F major episode, and so round to the theme
+tune("Fur Elise", "Für Elise", "Beethoven", 70, 8, 12, ["""
+ G5:2 F#5 | G5 F#5 G5 D5 F5 D#5 | C5:6 D#4:2 G4 C5 | D5:6 G4:2 B4 D5 | D#5:6 G4:2 G5 F#5 | G5 F#5 G5 D5 F5 D#5
+ | C5:6 D#4:2 G4 C5 | D5:6 G4:2 D#5 D5 | C5:8 G5:2 F#5 | G5 F#5 G5 D5 F5 D#5 | C5:6 D#4:2 G4 C5 | D5:6 G4:2 B4 D5
+ | D#5:6 G4:2 G5 F#5 | G5 F#5 G5 D5 F5 D#5 | C5:6 D#4:2 G4 C5 | D5:6 G4:2 D#5 D5 | C5:6 D5:2 D#5 F5 | G5:6 A#4:2 G#5 G5
+ | F5:6 G#4:2 G5 F5 | D#5:6 G4:2 F5 D#5 | D5:6 G4:2 G5:4 | .:2 G5 G6:6 F#5:2 | G5:6 F#5:2 G5 F#5 | G5 F#5 G5 D5 F5 D#5
+ | C5:6 D#4:2 G4 C5 | D5:6 G4:2 B4 D5 | D#5:6 G4:2 G5 F#5 | G5 F#5 G5 D5 F5 D#5 | C5:6 D#4:2 G4 C5 | D5:6 G4:2 D#5 D5
+ | C5:6 G4+D#5:2 G#4+D#5 G4+A#4+D#5 | D#5:8 G#5:3 G5:1 | G5:4 F5 C#6:3 C6:1 | C6:2 A#5 G#5 G5 F5 D#5
+ | C#5:4 C5 C5:1 A#4 C5 C#5 | D#5:8 F5:2 F#5 | G5:6 G5:2 G#5 C5 | D#5:8 F5:3 D5:1
+ | D#5 A#5 A#4 A#5 C5 A#5 D5 A#5 D#5 A#5 F5 A#5 | G5 A#5 D#6 D6 C6 A#5 G#5 G5 F5 A#5 G#5 F5
+ | D#5 A#5 A#4 A#5 C5 A#5 D5 A#5 D#5 A#5 F5 A#5 | G5 A#5 D#6 D6 C6 A#5 G#5 G5 F5 A#5 G#5 F5
+ | G5 G#5 G5 F#5 G5 D5 G5 F#5 G5 D5 G5 F#5 | G5:6 D5:2 G5 F#5 | G5:6 D5:2 G5 F#5 | G5 F#5 G5 F#5""", """
+ .:4 | .:12 | C3:2 G3 C4:8 | G3:2 G3 B3:8 | C3:2 G3 C4:8 | .:12 | C3:2 G3 C4:8 | G3:2 G3 B3:8 | C3:2 G3 C4:8 | .:12
+ | C3:2 G3 C4:8 | G3:2 G3 B3:8 | C3:2 G3 C4:8 | .:12 | C3:2 G3 C4:8 | G3:2 G3 B3:8 | C3:2 G3 C4:8 | D#4:2 A#3 D#4:8
+ | A#3:2 A#3 D5:8 | C3:2 G3 C4:8 | G3:2 G3 G4:6 G4:2 | G5:6 F#5:2 G5:4 | .:2 F#5 G5:8 | .:12 | C3:2 G3 C4:8
+ | G3:2 G3 B3:8 | C3:2 G3 C4:8 | .:12 | C3:2 G3 C4:8 | G3:2 G3 B3:8 | C3:2 G3 C4 C#4+D#4 C4+D#4 A#3+C#4+D#4
+ | G#3 C4 D#4 C4 D#4 C4 | G#3 C#4 F4 C#4 F4 C#4 | G#3 G4 G#3+A#3+C#4 G4 G#3+A#3+C#4 G4 | G#3 C4 D#4 C4 D#4 C4
+ | G#3 C4 D#4 C4 D#4 C4 | G3 C4 D#4 C4 F4 G#3 | A#3 G4 A#3 G4 A#3 G#4 | D#4+G4:6 G#4+A#4:2 G4+A#4 F4+G#4+A#4
+ | D#4+G4+A#4:4 G#3+C4 A#3+D5 | D#4:6 G#4+A#4:2 G4+A#4 F4+G#4+A#4 | D#4+G4+A#4:4 G#3+C4 A#3+D5 | B3+D5:12 | . | . | .:8"""],
+ tex=STD, pickup=4, year="1810", length=540, turns=5)
 
-# ---------------------------------------------------------------- Pachelbel (c. 1680). Two turns of the ground
-G1 = ["D3,A3,D4,F#4", "A3,E4,A4,C#4", "B3,F#4,B4,D4", "F#3,C#4,F#4,A3", "G3,D4,G4,B3", "D3,A3,D4,F#4", "G3,D4,G4,B3", "A3,E4,A4,C#4"]
-tune("Canon in D", "Canon in D", "Pachelbel", 62, 4, 16, ["""
- F#5:8 E5 | D5 C#5 | B4 A4 | B4 C#5 |
- A5:2 F#5:1 G5 A5:2 F#5:1 G5 A5 A4 B4 C#5 D5 E5 F#5 G5 | F#5:2 D5:1 E5 F#5:2 F#4:1 G4 A4 B4 A4 G4 A4 F#4 G4 A4
- | G4:2 B4:1 A4 G4:2 F#4:1 E4 F#4 E4 D4 E4 F#4 G4 A4 B4 | G4:2 B4:1 A4 B4:2 C#5:1 D5 A4 B4 C#5 D5 E5 F#5 G5 A5""",
- "D5:8 C#5 | B4 A4 | G4 F#4 | G4 E4",
- arp(" ".join(G1), "0.1.2.1."),
- ".:64 | D3:8 A3 | B3 F#3 | G3 D3 | G3 A3", ".:64 | .:4 F#4:4 .:4 C#4 | .:4 D4 .:4 C#4 | .:4 B3 .:4 A3 | .:4 B3 .:4 C#4"],
- tex=HARP, tr=5, year="c. 1680")
+# ---------------------------------------------------------------- Pachelbel (c. 1680), up a fourth. Six rounds of the bass: bars 3-8, 11-12 and 19-22 of the first violin, the second two bars behind
+tune("Canon in D", "Canon in D", "Pachelbel", 66, 4, 16, ["""
+ B5:8 A5 | G5 F#5 | E5 D5 | E5 F#5 | G5 F#5 | E5 D5 | C5 B4 | C5 A4 | G4:4 B4 D5 C5 | B4 G4 B4 A4 | G4 E4 G4 D5
+ | C5 E5 D5 C5 | G5:2 F#5 G5 G4 F#4 D5 A4 B4 | G4 G5 F#5 E5 F#5 B5 D6 E6 | C6 B5 A5 C6 B5 A5 G5 F#5
+ | E5 D5 C5 B4 A4 C5 B4 A4 | D6 B5:1 C6 D6:2 B5:1 C6 D6 D5 E5 F#5 G5 A5 B5 C6
+ | B5:2 G5:1 A5 B5:2 B4:1 C5 D5 E5 D5 C5 D5 B4 C5 D5 | C5:2 E5:1 D5 C5:2 B4:1 A4 B4 A4 G4 A4 B4 C5 D5 E5
+ | C5:2 E5:1 D5 E5:2 F#5:1 G5 D5 E5 F#5 G5 A5 B5 C6 D6 | B5:2 G5:1 A5 B5:2 A5:1 G5 A5 F#5 G5 A5 B5 A5 G5 F#5
+ | G5:2 E5:1 F#5 G5:2 G4:1 A4 B4 C5 B4 A4 B4 G5 F#5 G5 | E5:2 G5:1 F#5 E5:2 D5:1 C5 D5 C5 B4 C5 D5 E5 F#5 G5
+ | E5:2 G5:1 F#5 G5:2 F#5:1 E5 F#5 G5 A5 G5 F#5 G5 E5 F#5""", """
+ G3:2 D4 G4 D4 D4 A4 D5 A4 | E4 B4 E5 B4 B3 F#4 B4 F#4 | C4 G4 C5 G4 G3 D4 G4 D4 | C4 G4 C5 G4 D4 A4 D5 A4
+ | G3+B5 D4 G4 D4 D4+A5 A4 D5 A4 | E4+G5 B4 E5 B4 B3+F#5 F#4 B4 F#4 | C4+E5 G4 C5 G4 G3+D5 D4 G4 D4
+ | C4+E5 G4 C5 G4 D4+F#5 A4 D5 A4 | G3+G5:8 D4+F#5:4 F#4 | E4+E5:8 B3+D5:4 F#4 | C4+C5:8 G3+B4:4 D4 | C4 E4 D4+A4 F#4
+ | G3+B4 G4+B4 D4+A4 F#4+F#5 | E4+G5 G4+B5 B3+D6 F#4+D5 | C4+E5 E4+C5 G3+D5 D4+B4 | C4+G4 E4+G5 D4+G5 F#4:2 F#5
+ | G3:4 B4 D4 F#4 | E4 G4 B3 F#4 | C4 E4 G3 D4 | C4 E4 D4 F#4 | G3 B4 D4 F#4 | E4 G4 B3+F#5 F#4 | C4 E4 G3 D4
+ | C4 E4 D4 F#4"""],
+ tex=HARP, pickup=0, year="c. 1680", length=384, turns=3)
 
-# ---------------------------------------------------------------- Debussy, Suite bergamasque (1905), bars 1-8, an octave up
-tune("Clair de Lune", "Clair de Lune", "Debussy", 44, 3, 9, ["""
- .:1 F4+Ab4 F5+Ab5:4 Db5+F5:3 | .:1 C5+Eb5 Db5+F5 C5+Eb5:6 | .:1 Bb4+Db5 C5+Eb5 Db5:2 F5:3 Db5:1 | .:1 Ab4+C5 Bb4+Db5 Ab4+C5:6
- | .:1 Bb4 C5 Bb4 Eb5 Bb4 Ab4 Bb4 Ab4 | .:1 Gb4 Ab4 Gb4:3 F4:3 | .:1 F4 Gb4 F4 Bb4 F4 Eb4 F4 Eb4 | .:1 Db4 Eb4 Db4:3 C4""","""
- .:9 | Gb4+A4:9 | F4+Ab4:3 Bb4:6 | Eb4+Gb4:9 | Eb4+Gb4:6 Eb4+Gb4:3 | Db4+Eb4:6 C4+Eb4:3 | Bb3+Db4:9 | Ab3+Bb3:6 Gb3+Ab3:3""","""
- .:36 | Db4:6 C4:3 | Bb3:6 A3:3 | Ab3:6 Gb3:3 | F3:6 Eb3:2 Ab3:1"""], tex=PIANO, tr=12, year="1905")
+# ---------------------------------------------------------------- Debussy, Suite bergamasque (1905), an octave up: bars 1-8, then 27-34 (Un poco mosso)
+tune("Clair de Lune", "Clair de Lune", "Debussy", 48, 6, 18, ["""
+ .:2 G#5 G#6:4 F6:8 D#6:2 | F6 D#6:14 C#6:2 | D#6 C#6:3 F6:6 C#6:5 C6:2 | C#6 C6:14 A#5:2
+ | C6 A#5 D#6 A#5 G#5 A#5 G#5:4 F#5:2 | G#5 F#5:6 F5:8 F5:2 | F#5 F5 A#5 F5 D#5 F5 D#5:4 C#5:2 | D#5 C#5:6 C5:10
+ | G#5:12 B5:4 C#6:2 | G#5:12 B5:4 G#5:2 | C#6:4 D#6:2 F6:6 C#6:4 F6:2 | G6 F6 C#6 G5+C#6 F5 C#5 C#5:3 A#4
+ | A#5:12 C6:4 F6:2 | A#5:12 C6:4 F6:2 | F#6:9 F6:3 D6 D#6 | A#6:12 G#6:6""", """
+ .:2 F5 F6:4 C#6:8 C6:2 | A4+F#5+C#6 C6:14 A#5:2 | F5+G#5+C6:6 A#5:10 G#5:2 | D#5+F#5+A#5 G#5:16
+ | C#5+D#5+F#5:12 C5+D#5+F#5:6 | A#4+C#5+D#5:12 A4+C5+D#5:6 | G#4+A#4+C#5:12 F#4:6 | F4+G#4+A#4:12 D#4+F#4+G#4:3 G#3
+ | C#4+F5:1 G#3 C#4 F4 G#4 C#5 F4 C5 F4 G#4 C5 F5 G#3+G#5 E5 G#4 B5 E5 G#5
+ | C#4+F5 G#3 C#4 F4 G#4 C#5 F4 C5 F4 G#4 C5 F5 G#3+G#5 E5 G#4 B5:2 E5:1
+ | C#4+F5 G#3 C#4 F4 G#4+G#5 C#5 F5+C#6 G#5 F5 C#5 G#4 F4 G#4+F5 F4 C#4 G#3 C#4+C#6 G#3
+ | D#4+D#6 A#4 D#4+C#6 G5 A#4+A#5 D#5 A#5 D#5 A#4 G5 D#4 A#4 D#4 A#4 D#4:2 D#4:1 A#4
+ | G#3 D#4 F#4 A#4 C5 F#5 F#4 C#4 F#4 A#4 C#5 F#5 F4 C5 F4 G#4 C5+G#5 F5
+ | G#3 D#4 F#4 A#4 C5 F#5 F#4 C#4 F#4 A#4 C#5 F#5 F4 C5 F4 G#4 C5+G#5 F5
+ | D#4 A#4 D#4 F#4 A#4 D#5 F#5+F#6 F#5 A#5 F5 F#5 A#5:2 F#5:1 A#5 D#5 F#5 A#5
+ | D6 F#5 A#5 A#5 F#6 A#6 D#5 F#5 A#5 A#5 F#6 A#6 G#4+C5 E5 G#5 C6 E5 G#6"""],
+ tex=PIANO, pickup=0, year="1905", length=288, turns=4)
 
 # ---------------------------------------------------------------- J. Strauss II, op. 314 (1867). One step a beat
 tune("The Blue Danube", "The Blue Danube", "Johann Strauss II", 156, 1, 3, ["""
@@ -114,14 +142,40 @@ tune("The Blue Danube", "The Blue Danube", "Johann Strauss II", 156, 1, 3, ["""
     "F3+A3+C4:3", "D3+G3+B3:3", "C3+E3+G3:2 C3+E3+G3:1", "C3+E3+G3:1 ."])],
  tex=MANDO, pickup=1, year="1867")
 
-# ---------------------------------------------------------------- Mozart, K. 525 (1787), bars 1-8
-D8 = "G3:2 G3 G3 G3 G3 G3 G3 G3"
-tune("Eine kleine Nachtmusik", "Eine kleine Nachtmusik", "Mozart", 126, 4, 16, ["""
- D4+B4+G5:6 D5:2 G5:6 D5:2 | G5 D5 G5 B5 D6:8 | C6:6 A5:2 C6:6 A5:2 | C6 A5 F#5 A5 D5:8
- | D4+B4+G5:4 G5:6 B5:2 A5 G5 | G5 F#5 F#5:6 A5:2 C6 F#5 | A5 G5 G5:6 B5:2 A5 G5 | G5 F#5 F#5:6 A5:2 C6 F#5""",
- "G3:6 D3:2 G3:6 D3:2 | G3 D3 G3 B3 D4:8 | C4:6 A3:2 C4:6 A3:2 | C4 A3 F#3 A3 D3:8 | " + " | ".join([D8] * 4),
- ".:64 | " + " | ".join([".:2 B3+D4 . B3+D4 . B3+D4 . B3+D4", ".:2 C4+D4 . C4+D4 . C4+D4 . C4+D4"] * 2)],
- tex=PIANO, year="1787")
+# ---------------------------------------------------------------- Mozart, K. 525 (1787), first movement: the recapitulation and coda, all in G, without the written repeats
+tune("Eine kleine Nachtmusik", "Eine kleine Nachtmusik", "Mozart", 132, 4, 16, ["""
+ G5:6 D5:2 G5:6 D5:2 | G5 D5 G5 B5 D6:8 | C6:6 A5:2 C6:6 A5:2 | C6 A5 F#5 A5 D5:8 | G5:4 G5:6 B5:2 A5 G5
+ | G5 F#5 F#5:6 A5:2 C6 F#5 | A5 G5 G5:6 B5:2 A5 G5 | G5 F#5 F#5:6 A5:2 C6 F#5 | G5 G5 F#5 E5:1 F#5 G5:2 G5 A5 G5:1 A5
+ | B5:2 B5 C6 B5:1 C6 D6:8 | D5 E5 | C5:4 C5 B4 B4 | A4 A4 G4:2 F#4 E4 F#4 | G4:4 A4 B4:8 | D5 E5
+ | D5:2 C5 C5 C5 C5 B4 B4 B4 | B4 A4 A4 A4 G4 F#4 E4 F#4 | G4:10 G4:1 F#4 A4:2 F#4 | B4:10 B4:1 A4 C5:2 A4
+ | D5 D5 D5 D5 E5 E5 F#5 F#5 | G5 G5 A5 A5 B5 B5 C#6 C#6 | D6:6 A5:2 C#6:3 A5:1 C#6:3 A5:1 | D6:2 A5 C#6 A5 D6 A5 C#6 A5
+ | D6 D4 D4 D4 D4:8 | D5:5 C5:1 B4 A4 G4:4 E5 | C5 A4 D5:8 | B5:5 A5:1 G5 F#5 E5:4 C6 | B5:8 A5
+ | .:2 D6 D6 D6 D6 D6 D6 D6 | D6 D6 D6 D6 D6 C6 A5 F#5 | F#5 G5:4 E5:2 E5 D5:4 F#4:2 | G4:6 D5:2 G5 F#5 E5 D5
+ | E5 D5:4 D5:2 D5 D5 D5 D5 | E5 D5:6 E6:5 D6:1 C6 B5 | C6:8 D6:5 C6:1 B5 A5 | B5:8 E5:2 F#5:1 G5 F#5:2 E5
+ | D5 G5 B5 D6 D6 C6 B5 A5 | G5 D4 E4 F#4 G4 G4 A4 G4:1 A4 | B4:2 F#4 G4 A4 B4 B4 C5 B4:1 C5
+ | D5:2 D5 D#5 C#5:1 D#5 E5:8 | E4:6 A4:2 G4 F#4 E4 D4 | D5 C#5 C5 B4 D5 C#5 C5 B4 | E4:6 A4:2 G4 F#4 E4 D4
+ | D5 E5 F#5 G5 D5 E5 F#5 G5 | A5:8 D6 | G5:6 D5:2 B4 G4 B4 D5 | G5 D5 G5 B5 D6:4 F#5 | G5:8 G5 | G5:4 G4:3 G4:9""", """
+ G3+B3+G4:6 D3+D4:2 G3+G4:6 D3+D4:2 | G3+G4 D3+D4 G3+G4 B3+B4 D4+D5:8 | C4+C5:6 A3+A4:2 C4+C5:6 A3+A4:2
+ | C4+C5 A3+A4 F#3+F#4 A3+A4 D3+D4:8 | G3+D4+B4:2 B3+D4+G4 G3 B3+D4+G4 G3 B3+D4+G4 G3 B3+D4+G4
+ | G3+C4+A4 C4+D4+A4 G3 C4+D4+A4 G3 C4+D4+C5 G3+F#4 C4+D4+A4 | G3+B3+G4 B3+D4+G4 G3 B3+D4+G4 G3 B3+D4+G4 G3 B3+D4+G4
+ | G3+C4+A4 C4+D4+A4 G3 C4+D4+A4 G3 C4+D4+C5 G3+F#4 C4+D4+A4 | G3+B3+D4:4 A3+C5:2 C5 B3+D5 D5 F#3+C5 B4:1 A4
+ | G3+G4:2 G4 A3+F#4 F#4 B3+G4:8 | B4 C5 | D3+F#3+A4:4 A4 G3+E4+G4 G4 | C3+C4+E4 C3+C4+E4 D3+A3+C4 D3+A3
+ | D3+B3+D4 D3+D4+F#4 G3+D4+G4:8 | B4 C5 | D3+F#4+B4:2 A4:4 A4:2 E4+G4 G4:4 G4:2
+ | C3+C4+E4:4 C3+C4+E4:2 C4+E4 D3+A3+C4:4 D3+A3+C4:2 A3+C4 | G3+B3 G3 G3 G3 G3 G3+B3:1 A3 G3+C4:2 G3+A3
+ | G3+G4 G3 G3 G3 G3 G3+G4:1 F#4 G3+A4:2 G3+F#4 | G3+B4 B4 G3 B4 G3+C5 C5 G3 C5 | G3+B4 B4 F#3+D5 D5 G3 D5 E4+G5 G5
+ | D3+A4+F#5 D4+A4+F#5:4 D4+A4+F#5:2 E4+A4+G5 E4+A4+G5:4 E4+A4+G5:2
+ | D3+A4+F#5 D4+A4+F#5 D3+E4+G5 E4+A4+G5 D3+A4+F#5 D4+A4+F#5 D3+E4+G5 E4+A4+G5 | D3+A4+F#5 D3 D3 D3 D3:8
+ | D4:5 C4:1 B3 A3 G3:4 G#3+B3+E4 | A3+C4+E4 G3+A3+C4 F#3+A3+D4 D3+F#3 | B4 A4:1 A4 G4 F#4 E4+G4:4 C3+A4+C5
+ | D3+G4+B4 D4 F#4+A4:2 C#5 C4 A3 | G3+D5:4 A3+F#4:1 C5 B4 A4 B3+G4:4 G#3+B4+E5 | A3+E4+C5 G3+C4+A4 F#3+A3+D5 D3+A4+C5
+ | E4+A4+C5:2 G4+B4 C3 C5 D3 B4 D3 C4 | G3+B3 G3+B3 A3+C4 A3+C4 B3+D4 B3+D4 G3+B3 G3+B3
+ | D3+F#3+A3 F#3+A3 G3+B3 G3+B3 A3+C4 A3+C4 F#3+A3 F#3+A3 | G4+B4 G3+G4 B3+B4 A3+A4 G#3+B5 E4 F#3+F#4 G#3
+ | A3+A4+A5 C4+C5 A3+A4 G3+G4 F#3+F#4+A5 D3+D4 E4 F#3+F#4 | G3+G4+G5 G4+B4 A3+C5 B3+G4+D5 C4+C5 G4+D5:1 E5 C4+D5:2 G4+C5
+ | D4+B4 B4+D5 D4+D5+G5 D5+B5 D3 D5+A5 D3+G5 C5+F#5 | G3+G4+B4 D3:4 F#3:2 G3 G3 A3 G3+A3:1 A3
+ | B3:2 F#3 G3 A3 B3 B3 C4 B3+C4:1 C4 | D4:2 D4:6 E4:8 | C3+A3+C4 D3:4 G3:2 F#3 | G3+B3:16 | C3+A3+C4:8 D3:4 G3:2 F#3
+ | G3+B3:8 G4+B4 | C3+E4+E5 D3+A4+F#5 | G3+D4+B4:2 G3+B3+D4 G3 G3+B3+D4 G3 G3+B3+D4 G3 G3+B3+D4
+ | G3 G3+B3+D4 G3 G3+B3+D4 G3 G3+B3+D4 G3+C4+A4 A3+C4+D4 | G3+D4+B4 B3 D3+D4 G3+G4 B3+D4+B4 G3+G4 D4+D5 B3+B4
+ | G3+D4+B4:4 G3:3 G3:9"""],
+ tex=PIANO, pickup=0, year="1787", length=784, turns=7)
 
 # ---------------------------------------------------------------- Schubert, D. 839 (1825). Six steps a beat, up a fourth
 A6 = "012321"
@@ -135,18 +189,52 @@ tune("Ave Maria", "Ave Maria", "Schubert", 34, 6, 24, ["""
  | D5:6 C#5:5 A4:1 C5:5 Bb4:1 A4 C5 D5 Eb5 C5 A4 | Bb4:24""", arp(" ".join(AVE), A6)],
  tex=HARP, tr=5, year="1825")
 
-# ---------------------------------------------------------------- Tchaikovsky, op. 71a (1892)
-def sp(m):    # the pizzicato: a low note and the off-beat above it, an eighth each
-    return " ".join(f"{a}:2 {b}:2" for a, b in m)
-tune("Dance of the Sugar Plum Fairy", "Dance of the Sugar Plum Fairy", "Tchaikovsky", 88, 4, 8, ["""
- .:16 | .:2 G5:1 E5 G5:2 F#5 | D#5 E5 D5:1 D5 D5:2 | C#5:1 C#5 C#5:2 C5:1 C5 C5:2 | B4:1 E5 C5 E5 B4:4
- | .:2 G4:1 E4 G4:2 F#4 | C5 B4 G5:1 G5 G5:2 | F#5:1 F#5 F#5:2 E5:1 E5 E5:2 | D#5:1 F#5 E5 F#5 D#5:4""",
- """.:16 | .:8 | .:4 G#4+B4:1 G#4+B4 G#4+B4:2 | G4+A#4:1 G4+A#4 G4+A#4:2 F#4+A4:1 F#4+A4 F#4+A4:2 | .:8
- | .:8 | .:4 B4+E5:1 B4+E5 B4+E5:2 | A4+D#5:1 A4+D#5 A4+D#5:2 G4+C5:1 G4+C5 G4+C5:2 | .:8 """,
- sp([("E3", "G3")] * 10
-    + [("E3", "B3"), ("E3", "G3")] + [("E3", "F#3"), ("E3", "G3")]
-    + [("E3", "G3")] * 2 + [("B3", "E3")] * 2 + [("B3", "F#3")] * 2)],
- tex=STD, tr=12, year="1892", length=80)
+# ---------------------------------------------------------------- Tchaikovsky, op. 71a (1892): all of it, less one repeat (bars 25-28). The celesta's runs go in octaves, two notes to a step
+tune("Dance of the Sugar Plum Fairy", "Dance of the Sugar Plum Fairy", "Tchaikovsky", 88, 8, 16, ["""
+ .:16 | . | . | . | .:4 G6:2 E6 G6:4 F#6 | D#6 E6 D6:2 D6 D6:4 | C#6:2 C#6 C#6:4 C6:2 C6 C6:4 | B5:2 E6 C6 E6 B5:8
+ | .:4 G5:2 E5 G5:4 F#5 | C6 B5 G6:2 G6 G6:4 | F#6:2 F#6 F#6:4 E6:2 E6 E6:4 | D#6:2 F#6 E6 F#6 D#6:8
+ | .:4 G6:2 E6 G6:4 F#6 | D#6 E6 D6:2 D6 D6:4 | C#6:2 C#6 C#6:4 C6:2 C6 C6:4 | B5:2 E6 C6 E6 B5:8
+ | .:4 E6:2 C#6 E6:4 D#6 | . D6:2 B5 D6:4 C#6 | . C6:2 A5 C6:4 B5 | . B5:1 D#6 F#6 B6 E6:8 | .:2 C#6:4 D#6 E6 F#6:2
+ | . G6:4 E6 D#6:6 | .:16 | . | .:2 C#6:4 D#6 E6:6 | .:2 D#6:4 E6 F#6:6 | .:2 E6:4 F#6 G6 G6:2
+ | A6 A6:4 A6:2 B6:4 D5:1 F#5 A5 C6 | D#5 F#5 A5 B5 D5 F#5 A5 C6 D#5 F#5 A5 B5 F5 A5 C6 E6
+ | F#5 A5 B5 D#6 F5 A5 C6 E6 F#5 A5 B5 D#6 A5 C6 D#6 G6 | B5 D#6 F#6:2 A5:1 C6 D#6 G6 B5 D#6 F#6:2 D6:1 F#6 A6 C6
+ | D#6 F#6 A6 B6 D6 F#6 A6 C6 D#6 F#6 A6 B6:5 | .:4 G6:2 E6 G6:4 F#6 | D#6 E6 D6:2 D6 D6:4
+ | C#6:2 C#6 C#6:4 C6:2 C6 C6:4 | B5:2 E6 C6 E6 B5:8 | .:4 G5:2 E5 G5:4 F#5 | C6 B5 G6:2 G6 G6:4
+ | F#6:2 F#6 F#6:4 E6:2 E6 E6:4 | D#6:2 F#6 E6 F#6 D#6:8 | .:4 G6:2 E6 G6:4 F#6 | D#6 E6 D6:2 D6 D6:4
+ | C#6:2 C#6 C#6:4 C6:2 C6 C6:4 | B5:2 E6 C6 E6 B5:8 | .:4 E6:2 C#6 E6:4 D#6 | . D6:2 B5 D6:4 C#6 | . C6:2 A5 C6:4 B5
+ | . B5:1 D#6 F#6 B6 E6:8""", """
+ E3:4 E3+B3+G4 E3 F#4+A4+C5 | E3 C#4+G4+A#4 E3 A4+C5+D#5 | E3 E3+B3+G4 E3 F#4+A4+C5 | E3 C#4+G4+A#4 E3 A4+C5+D#5
+ | E3 E3+B3+B5:2 B4+G5 E3+E5+B5:4 F#4+C5+A5 | E3+A4+F#5 C#4+A#4+G5 E3+B4+G#5:2 B4+F5+G#5 B3+F5+G#5:4
+ | E3+A#4+G5:2 A#4+E5+G5 E3+A#4+G5:4 E3+A4+F#5:2 A4+D#5+F#5 F#4+A4+F#5:4
+ | E3+G4+E5:2 B4+G5 E3+F#4+E5 C5+F#5 E3+G4+E5:4 E3:3 B3:1 | .:4 E3+G4+C5:2 G4 E3+C5:4 F#4+C5+D#5
+ | A4+D#5+F#5 E3+B3+G5 A#4+E5+C#6:2 A#4+E5+C#6 E3+F#4+C#6:4
+ | F#4+G#5+D6:2 D5+G#5+D6 B3+G#5+D6:4 C#4+A#4+F#5:2 C#4+A#4+F#5 E3+C#4+F#5:4
+ | B3+F#4+B5:2 D#5 E3+A#4+F#5 F#4 B3+F#4+B5:4 B3 | E3 E3+B3+B5:2 B4+G5 E3+E5+B5:4 F#4+C5+A5
+ | E3+A4+F#5 C#4+A#4+G5 E3+B4+G#5:2 B4+F5+G#5 B3+F5+G#5:4
+ | E3+A#4+G5:2 A#4+E5+G5 E3+A#4+G5:4 E3+A4+F#5:2 A4+D#5+F#5 F#4+A4+F#5:4
+ | E3+G4+E5:2 B4+G5 E3+F#4+E5 C5+F#5 E3+G4+E5:4 E3:3 B3:1
+ | E3+C#4+F#4:4 C#4+F#4+A#4:2 A#4+E5+F#5 C#4+F#4+A#4:4 B3+F#5+B5 | E3+B3+D5 E3+B4+G#5:2 D5+E5+G#5 E3+B4+G#5:4 C#4+E5+A5
+ | A4+C5 A4+D5+F#5:2 F#4+C5+D5 A4+D5+F#5:4 B3+D5+G5 | B3+G4 B3+F#4+A5:1 F#5 D#5 B4 E3+G5+B5:4 B3+B4
+ | E3+B3+G4:2 E5+G5 F#4+A4+D#5 F#5+A5 C#4+G4+E5 G5+C#6 A4+D#5+F#5 A5+D#6
+ | E3+B3+G5 B5+E6 C#4+G4+E5 G5+C#6 F#4+B4+D#5 F#5+B5 F#4:4 | E3+B3+A4:2 G4 G4+D#5:4 E3+G4 B3+G4
+ | G4+A4:2 F#4 C#4+F#4:4 F#4+D5 B3+B4+B5 | E3+B3+G4:2 E5+G5 F#4+A4+D#5 F#5+A5 C#4+G4+E5 G5+C#6 B3+B4+B5:4
+ | B3+F#4+D#5:2 F#5+A5 C#4+G4+E5 G5+C#6 A4+D#5+F#5 A5+D#6 B3+B4+B5:4
+ | E3+B3+E5:2 G5+C#6 A4+D#5+F#5 A5+D#6 B4+E5+G5 B5+E6 B3+B4+B5 B4+E5+E6
+ | B3+C5+E6 C5+E5+E6 B3+B4 C5+E5+E6 B3+D#6+F#6:5 F#4:1 A4 C5 | . F#4 A4 B4:2 F#4:1 A4 C5:2 F#4:1 A4 B4:2 A4:1 C5 E5
+ | F#4 A4 B4 D#5:2 A4:1 C5 E5 F#4 A4 B4 D#5 A4 C5 D#5 G5 | B4 D#5 F#5:2 A4:1 C5 D#5 G5 B4 D#5 F#5:2 D5:1 F#5 A5 C5
+ | D#5 F#5 A5 B5 D5 F#5 A5 C5 D#5 F#5 A5 B5 B3+B4 A4 G4 F#4 | E3:2 E3 E3+B3+B5 E3+B3+G5 E3+E5+B5 E3 F#4+C5+A5 F#4+A4+C5
+ | E3+A4+F#5 E3 C#4+A#4+G5 C#4+G4+A#4 E3+B4+G#5 E3+B4+G#5 B3+F5+G#5 B3+D5+G#5
+ | E3+A#4+G5 E3+A#4+G5 E3+A#4+G5 E3+C#4+A#4 E3+A4+F#5 E3+A4+F#5 F#4+A4+F#5 F#4+C5+D#5
+ | E3+G4+E5 B4+G5 E3+F#4+E5 C5+F#5 E3+G4+E5:4 E3:3 B3:1 | .:4 E3+G4+C5:2 E3+G4+C5 E3+C5:4 F#4+C5+D#5:2 F#4+C5+D#5
+ | A4+D#5+F#5:4 E3+B3+G5:2 E3+B3+G4 A#4+E5+C#6 A#4+E5+C#6 E3+F#4+C#6 E3+C#4+A#4
+ | F#4+G#5+D6 F#4+G#5+D6 B3+G#5+D6 B3+F#4+D5 C#4+A#4+F#5 C#4+A#4+F#5 E3+C#4+F#5 E3+C#4+A#4
+ | B3+F#4+B5 D#5 E3+A#4+F#5 F#4 B3+F#4+B5:4 B3 | E3:2 E3 E3+B3+B5 E3+B3+G5 E3+E5+B5 E3 F#4+C5+A5 F#4+A4+C5
+ | E3+A4+F#5 E3 C#4+A#4+G5 C#4+G4+A#4 E3+B4+G#5 E3+B4+G#5 B3+F5+G#5 B3+D5+G#5
+ | E3+A#4+G5 E3+A#4+G5 E3+A#4+G5 E3+C#4+A#4 E3+A4+F#5 E3+A4+F#5 F#4+A4+F#5 F#4+C5+D#5
+ | E3+G4+E5 B4+G5 E3+F#4+E5 C5+F#5 E3+G4+E5:4 E3:3 B3:1 | E3+C#4+F#4:4 C#4+F#4+A#4:2 A#4+E5+F#5 C#4+F#4+A#4:4 B3+F#5+B5
+ | E3+B3+D5 E3+B4+G#5:2 D5+E5+G#5 E3+B4+G#5:4 C#4+E5+A5 | A4+C5 A4+D5+F#5:2 F#4+C5+D5 A4+D5+F#5:4 B3+D5+G5
+ | B3+G4 B3+F#4+A5:1 F#5 D#5 B4 E3+G5+B5:4 E3+G4+E5"""],
+ tex=STD, pickup=0, year="1892", length=768, turns=6)
 
 # ---------------------------------------------------------------- English, 16th century
 GS = ["E3,B3,E4", "G3,D4,G4", "D3,A3,D4", "D3,A3,F#4", "E3,B3,E4", "C3,G3,E4", "B3,F#3,D#4", "B3,F#3,D#4",
@@ -227,32 +315,50 @@ tune("Daisy Bell", "Daisy Bell", "Harry Dacre", 168, 1, 3, ["""
  | G5:2 B5:1 | A5:2 D5:1 | G5:2 B5:1 | A5 B5 C6 | D6 B5 G5 | A5:2 D5:1 | G5:3 | .:3""",
  " | ".join(DC[k] for k in "GGGGCCGGDDGGAAMMDDGGECGGGDGDGDG") + " | G3:1 . ."], tex=MANDO, year="1892")
 
-# ---------------------------------------------------------------- Leontovych, Shchedryk (1916), his own setting: bars 1, 9-28
-MO = "Bb{0}:2 A{0}:1 Bb{0} G{0}:2"
-M4, M3 = MO.format(4), MO.format(3)
-def beat(*c):    # chords in the words' rhythm
-    return " | ".join(f"{x}:2 {x}:1 {x} {x}:2" for x in c)
-RUN = "D4:1 E4 F#4 G4 A4 Bb4 | C5 D5 C5:2 Bb4"
-tune("Carol of the Bells", "Carol of the Bells", "Leontovych", 160, 2, 6, [
- " | ".join([M4] * 9 + ["D5:2 C5:1 D5 Bb4:2"] * 4) + " | G5:2 G5:1 G5 F5 Eb5 | D5:2 D5:1 D5 C5 Bb4 | C5:2 C5:1 C5 D5 C5 | G4:2 G4:1 G4 G4:2 | " + RUN + " | " + RUN,
- ".:6 | G4:6 | F4 | Eb4 | D4 | " + beat("G4", "G4", "G4", "G4") + " | " + " | ".join([M4] * 4) + " | " + beat("G4", "G4", "G4", "G4") + " | .:6 | E4:2 F#4 G4 | .:6 | E4:2 F#4 G4",
- ".:6 | Eb4:6 | D4 | C4 | G3 | " + beat("C4+Eb3", "D4+G3", "Eb4+C4", "D4+G3") + " | D4:6 | E4 | F4:2 Eb4 D4 | G4:1 F4 Eb4:2 D4 | D4:2 Eb4:1 Eb4 D4 C4 | " + beat("D4") + " | Eb4:2 Eb4:1 Eb4 F4 Eb4 | " + beat("D4") + " | " + " | ".join([M3] * 4),
- ".:54 | " + beat("G3", "G3", "G3", "G3") + " | " + " | ".join([M3] * 4) + " | D3:6 | D3 | D3 | D3:4 Eb3:2"], tex=STD, tr=7, year="1916")
+# ---------------------------------------------------------------- Leontovych, Shchedryk (1916), his own setting: all of it, with its repeat
+tune("Carol of the Bells", "Carol of the Bells", "Leontovych", 160, 2, 6, ["""
+ F5:2 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2
+ | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2
+ | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | A5 G5:1 A5 F5:2 | A5 G5:1 A5 F5:2
+ | A5 G5:1 A5 F5:2 | A5 G5:1 A5 F5:2 | D6 D6:1 D6 C6 A#5 | A5:2 A5:1 A5 G5 F5 | G5:2 G5:1 G5 A5 G5 | D5:2 D5:1 D5 D5:2
+ | A4:1 B4 C#5 D5 E5 F5 | G5 A5 G5:2 F5 | A4:1 B4 C#5 D5 E5 F5 | G5 A5 G5:2 F5 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2
+ | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2
+ | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2
+ | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2
+ | A5 G5:1 A5 F5:2 | A5 G5:1 A5 F5:2 | A5 G5:1 A5 F5:2 | A5 G5:1 A5 F5:2 | D6 D6:1 D6 C6 A#5 | A5:2 A5:1 A5 G5 F5
+ | G5:2 G5:1 G5 A5 G5 | D5:2 D5:1 D5 D5:2 | A4:1 B4 C#5 D5 E5 F5 | G5 A5 G5:2 F5 | A4:1 B4 C#5 D5 E5 F5 | G5 A5 G5:2 F5
+ | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | F5 E5:1 F5 D5:2 | .:6 | . | . | A5:2 G5:1 A5 D5:2""", """
+ .:6 | . | . | . | D5 | C5 | A#4 | A4 | A#4+D5 | A4+C5 | G4+A#4 | D4+A4 | A#3+G4+D5:2 A#3+G4+D5:1 A#3+G4+D5 A#3+G4:2
+ | D4+A4+D5 D4+A4+D5:1 D4+A4+D5 D4+A4:2 | G4+A#4+D5 G4+A#4+D5:1 G4+A#4+D5 G4+A#4:2
+ | D4+A4+D5 D4+A4+D5:1 D4+A4+D5 D4+A4:2 | D4+A4+F5 D4+E5:1 D4+F5 D4+D5:2 | D4+B4+F5 D4+E5:1 D4+F5 D4+D5:2
+ | D4+C5+F5 D4+A#4+E5:1 D4+F5 D4+A4+D5:2 | D4+D5+F5:1 C5 D4+A#4+E5 D4+F5 D4+A4+D5:2
+ | F4+A4+D5 E4+A#4+D5:1 F4+A#4+D5 D4+A4+D5 G4 | F4+A4+D5:2 E4+A4+D5:1 F4+A4+D5 D4+A4+D5:2
+ | F4+A#4+D5 E4+A#4+D5:1 F4+A#4+D5 D4+C5+D5 A#4 | F4+A4:2 E4+A4:1 F4+A4 D4+A4:2 | A3+F4 E4:1 F4 D4:2
+ | A3+F4+B4 E4+C#5:1 F4 D4+D5:2 | A3+F4 E4:1 F4 D4:2 | A3+F4+B4 E4+C#5:1 F4 A#3+D4+D5:2 | C4+D4+A4:6 | A#3+D4+G4
+ | A3+D4+C5 | G3+D4+A#4 | D3+D4+A4 | . | . | . | D5 | C5 | A#4 | A4 | A#4+D5 | A4+C5 | G4+A#4 | D4+A4
+ | A#3+G4+D5:2 A#3+G4+D5:1 A#3+G4+D5 A#3+G4:2 | D4+A4+D5 D4+A4+D5:1 D4+A4+D5 D4+A4:2
+ | G4+A#4+D5 G4+A#4+D5:1 G4+A#4+D5 G4+A#4:2 | D4+A4+D5 D4+A4+D5:1 D4+A4+D5 D4+A4:2 | D4+A4+F5 D4+E5:1 D4+F5 D4+D5:2
+ | D4+B4+F5 D4+E5:1 D4+F5 D4+D5:2 | D4+C5+F5 D4+A#4+E5:1 D4+F5 D4+A4+D5:2 | D4+D5+F5:1 C5 D4+A#4+E5 D4+F5 D4+A4+D5:2
+ | F4+A4+D5 E4+A#4+D5:1 F4+A#4+D5 D4+A4+D5 G4 | F4+A4+D5:2 E4+A4+D5:1 F4+A4+D5 D4+A4+D5:2
+ | F4+A#4+D5 E4+A#4+D5:1 F4+A#4+D5 D4+C5+D5 A#4 | F4+A4:2 E4+A4:1 F4+A4 D4+A4:2 | A3+F4 E4:1 F4 D4:2
+ | A3+F4+B4 E4+C#5:1 F4 D4+D5:2 | A3+F4 E4:1 F4 D4:2 | A3+F4+B4 E4+C#5:1 F4 A#3+D4+D5:2 | C4+D4+A4:6 | A#3+D4+G4
+ | A3+D4+C5 | G3+D4+A#4 | D3+F4+A4+D5:2 E4:1 F4 D4:2 | F4 E4:1 F4 D4:2 | F4 E4:1 F4 D4:2 | F5 E5:1 F5:3"""],
+ tex=STD, pickup=0, year="1916", length=408, turns=4)
 
 def main():
     root = Path(__file__).resolve().parent.parent
-    c = ["/* Music Box v3.1.0 - made by tools/gen_presets.py; do not edit */", '#include "mb.h"']
+    c = ["/* Music Box v3.1.1 - made by tools/gen_presets.py; do not edit */", '#include "mb.h"']
     for i, t in enumerate(T):
-        c.append(f"static const uint32_t p{i}[{t['len']}] = {{" + ",".join(f"0x{w:X}" for w in t["pins"]) + "};")
+        c.append(f"static const uint32_t p{i}[{len(t['pins'])}] = {{" + ",".join(f"0x{w:X}" for w in t["pins"]) + "};")
     c.append(f"const mb_preset_t mb_preset[MB_NPRESET] = {{")
     for i, t in enumerate(T):
-        c.append(f'    {{"{t["name"]}", "{t["by"]}", {t["bpm"]}, {t["len"]}, {t["spb"]}, {t["tex"]}, {{{",".join(map(str, t["tune"]))}}}, p{i}}},')
+        c.append(f'    {{"{t["name"]}", "{t["by"]}", {t["bpm"]}, {t["len"]}, {t["spb"]}, {t["tex"]}, {t["turns"]}, {{{",".join(map(str, t["tune"]))}}}, p{i}}},')
     c.append("};")
     c.append(f"typedef char mb_preset_count_check[MB_NPRESET == {len(T)} ? 1 : -1];")
     (root / "firmware/core/mb_presets.c").write_text("\n".join(c) + "\n")
     (root / "web/presets.json").write_text(json.dumps([{k: t[k] for k in ("name", "title", "by", "year", "len")} for t in T], ensure_ascii=False))
     for t in T:
-        print(f'{t["title"]:32} {t["len"]:4} steps  {t["used"]:2} teeth used  {sum(bin(w).count("1") for w in t["pins"]):4} pins')
+        print(f'{t["title"]:32} {t["len"]:4} steps x {t["turns"]}  {len(t["pins"]) * 60 / t["bpm"] / t["spb"]:5.1f} s  {t["used"]:2} teeth used  {sum(bin(w).count("1") for w in t["pins"]):4} pins')
 
 if __name__ == "__main__":
     main()

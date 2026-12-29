@@ -1,4 +1,4 @@
-/* Music Box v3.1.0 - the app's half of the contract with fm1-base (SPDX-License-Identifier: MPL-2.0) */
+/* Music Box v3.1.1 - the app's half of the contract with fm1-base (SPDX-License-Identifier: MPL-2.0) */
 #pragma once
 #include <stdint.h>
 #include "plat.h"
