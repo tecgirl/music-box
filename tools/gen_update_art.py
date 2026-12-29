@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Music Box v2.2.1 - the update screen's lettering: only the letters it uses, out of firmware/core/mb_font.h.
+"""Music Box v3.0.0 - the update screen's lettering: only the letters it uses, out of firmware/core/mb_font.h.
    tools/gen_update_art.py   (the update program has to stay small: see build.sh)"""
 import re
 from pathlib import Path
@@ -9,7 +9,7 @@ nums = lambda name: [int(v) for v in re.findall(r"-?\d+", re.search(rf"\b{name}(
 used = {"M": set("0123456789%"), "S": set()}
 for f, s in re.findall(r'#define ([MS])_\w+ "([^"]*)"', scr):
     used[f] |= set(s)
-out = ["/* Music Box v2.2.1 - made by tools/gen_update_art.py from DM Mono and Grenze Gotisch, SIL OFL 1.1 */", "#pragma once",
+out = ["/* Music Box v3.0.0 - made by tools/gen_update_art.py from DM Mono and Grenze Gotisch, SIL OFL 1.1 */", "#pragma once",
        "typedef struct { char c; uint8_t w, h, adv; int8_t x, y; uint16_t at; } art_t;"]
 for f in "MS":
     g, p = nums("G_" + f), nums("P_" + f)

@@ -1,4 +1,4 @@
-/* Music Box v2.2.1 - the 240 x 240 screen and the panel */
+/* Music Box v3.0.0 - the 240 x 240 screen and the panel */
 #include "mb.h"
 #include "mb_font.h"
 #include "mb_mem.h"
@@ -386,7 +386,8 @@ static void draw_box(void)
     const mb_song_t *s = &mb.song;
     float R = 18.0f + 0.265f * (float)s->len, cy = (float)TIP - R * sine(PHI);
     float pos = (float)mb.step + (float)(mb.phase >> 8) * (1.0f / 16777216.0f), dth = 6.2831853f / (float)s->len;
-    int y, y_on, k, t, x, y0 = (int)(cy - R), y1 = (int)(cy + R);
+    int y, y_on, k, t, x, y0 = (int)(cy - R), y1 = (int)(cy + R), all = mb_steps(s);
+    float along;                         /* which turn is under the comb: the cylinder moves on sideways as one ends */
     uint32_t now = mbp_ms();
     const uint8_t (*m)[3] = METAL[s->tex];
     uint16_t dk = RGB(m[0][0], m[0][1], m[0][2]), bd = RGB(m[1][0], m[1][1], m[1][2]), hi = RGB(m[2][0], m[2][1], m[2][2]);
@@ -405,7 +406,7 @@ static void draw_box(void)
         static float was;
         float d = pos - was;
         was = pos;
-        d += d < -0.5f * (float)s->len ? (float)s->len : d > 0.5f * (float)s->len ? -(float)s->len : 0.0f;
+        d += d < -0.5f * (float)all ? (float)all : d > 0.5f * (float)all ? -(float)all : 0.0f;
         movement(d * dth, cy, R);
     }
     for (y = y0; y <= y1; y++) {         /* the cylinder, lit from above and in front */
@@ -423,9 +424,14 @@ static void draw_box(void)
         if (s->tex == TEX_PIANO)         /* two combs: the cylinder is pinned in two parts */
             px(CX + 9 * TW - 1, y, dk);
     }
+    {
+        int at = (int)pos / s->len;
+        float left = (float)((at + 1) * s->len) - pos;
+        along = (float)at + (left < 1.5f ? 1.0f - left / 1.5f : 0.0f);
+    }
     /* what is on it: beat lines, the seam where the tune begins, and the pins */
     for (k = (int)((PHI - 1.5f) / dth) - 1; k <= (int)((PHI + 1.5f) / dth) + 1; k++) {
-        int st = (int)pos + k;
+        int st = (int)pos + k, off = 0;
         float ph, sn, cs;
         uint32_t w;
         ph = PHI - ((float)st - pos) * dth;
@@ -433,11 +439,15 @@ static void draw_box(void)
             continue;
         sn = sine(ph);
         cs = COSINE(ph);
-        st %= s->len;
+        if (s->turns > 1) {              /* the next turn's pins stand half a tooth to the side until then */
+            float o = 3.0f * ((float)((st + s->len) / s->len - 1) - along);
+            off = (int)(o + (o < 0.0f ? -0.5f : 0.5f));
+        }
+        st %= all;
         if (st < 0)
-            st += s->len;
+            st += all;
         y = (int)(cy + R * sn);
-        if (st == 0)
+        if (st % s->len == 0)
             for (x = CX - 2; x < CX + MB_TEETH * TW + 2; x++)
                 px(x, y, mix(mb_fb[(y + org) * 240 + x], hi, 9));
         else if (s->spb > 1 && st % s->spb == 0)
@@ -449,7 +459,7 @@ static void draw_box(void)
             uint16_t c = hot ? ENAMEL : mix(dk, RGB(255, 250, 235), (uint32_t)(6.0f + 10.0f * cs));
             if (!(w & 1u))
                 continue;
-            x = CX + t * TW + 1;
+            x = CX + t * TW + 1 + off;
             y = y_on - (int)((mb_pin_hand(st, t) & 1023u) * mb.par[P_AGE] / 43000u);    /* late: still above the comb */
             if (s->tex == TEX_PIANO && t < 9) {
                 rect(x + 1, y, 2, 2, c);
@@ -502,12 +512,19 @@ static void draw_box(void)
     {                                    /* engraved, a lit lower edge and then the cut: who wrote it (the name is at the top) */
         const char *by = "Music Box";
         int i;
+        char b[24] = "Turn ", d[8];
         for (t = 0; t < MB_NPRESET; t++)
             for (i = 0; s->name[i] == mb_preset[t].name[i]; i++)
                 if (!s->name[i]) {
                     by = mb_preset[t].by;
                     break;
                 }
+        if (s->turns > 1) {
+            cat(b, num(d, mb.step / s->len + 1));
+            cat(b, " of ");
+            cat(b, num(d, s->turns));
+            by = b;
+        }
         text_c(CX + MB_TEETH * TW / 2 + 1, 178, &F_S, by, RGB(214, 170, 92));
         text_c(CX + MB_TEETH * TW / 2, 177, &F_S, by, RGB(40, 24, 8));
     }
@@ -530,14 +547,16 @@ static void draw_edit(void)
         int s = mb.cursor + r, y = 114 - r * 10;
         uint16_t bg;
         char b[16];
-        if (s < 0 || s >= mb.song.len)
+        if (s < 0 || s >= mb_steps(&mb.song))
             continue;
         bg = in_sel(s) ? RGB(24, 96, 98) : s % mb.song.spb == 0 ? RGB(64, 64, 64) : RGB(48, 48, 48);
         rect(24, y, 216, 9, bg);
         if (mb.playing && s == mb.step)
             rect(24, y + 8, 216, 1, ENAMEL);
-        if (!r || (s % every == 0 && r != 1 && r != -1))
-            text_r(21, y - 4, &F_S, num(b, s + 1), r ? ASH : PAPER);
+        if (s && s % mb.song.len == 0)   /* a turn begins */
+            rect(0, y + 9, 240, 1, BRASS);
+        if (!r || (s % mb.song.len % every == 0 && r != 1 && r != -1))
+            text_r(21, y - 4, &F_S, num(b, s % mb.song.len + 1), r ? ASH : PAPER);
         for (t = 0; t < MB_TEETH; t++) {
             int on = mb.song.pins[s] >> t & 1u, x = 24 + t * 8;
             if (on) {
@@ -769,21 +788,31 @@ void mb_ui_draw(void)
 }
 static void page_draw(void)
 {
-    char b[24], t[16];
+    char b[40], t[16];
     static const char *const SC[5] = {"KEEP", "MAJOR", "MINOR", "PENTA", "CHROM"};
     b[0] = 0;
     switch (mb.page) {
     case PG_EDIT:
         draw_edit();
-        cat(b, "step ");
-        cat(b, num(t, mb.cursor + 1));
+        if (mb.song.turns > 1) {
+            cat(b, "turn ");
+            cat(b, num(t, mb.cursor / mb.song.len + 1));
+            cat(b, " of ");
+            cat(b, num(t, mb.song.turns));
+            cat(b, ", ");
+        } else
+            cat(b, "step ");
+        cat(b, num(t, mb.cursor % mb.song.len + 1));
         cat(b, "/");
         cat(b, num(t, mb.song.len));
         header(mb.rec ? "Recording" : "Pin", b);
         if (ui.btn >> MBB_SEL & 1u)
             if (mbp_ms() >= ui.msg_until)
                 rect(0, 0, 240, 24, DEEP), text_c(120, 5, &F_S, "REC copy PLAY paste OCT- clear", ENAMEL);
-        knob_n(0, "LENGTH", mb.song.len);
+        if (ui.btn >> MBB_SEL & 1u)
+            knob_n(0, "TURNS", mb.song.turns);
+        else
+            knob_n(0, "LENGTH", mb.song.len);
         knob_n(1, "PER BEAT", mb.song.spb);
         knob_n(2, "TEMPO", mb.song.bpm);
         knob(3, "SHIFT", "<  >");
@@ -827,7 +856,7 @@ static void page_draw(void)
         header("Tune sheet", mb.dirty ? "not saved" : "");
         knob_n(0, "TEMPO", mb.song.bpm);
         knob_n(1, "LENGTH", mb.song.len);
-        knob(2, "PRESET", "tune");
+        knob_n(2, "TURNS", mb.song.turns);
         knob(3, "SEL", "new");
         break;
     case PG_LINK:
@@ -911,7 +940,7 @@ static void set_scale(int k)             /* the comb laid out again from its low
 
 static void shift(int d)                 /* the whole tune round the cylinder */
 {
-    int i, n = mb.song.len;
+    int i, n = mb_steps(&mb.song);
     uint32_t f = mbp_lock(), k;
     if (d > 0) {
         k = mb.song.pins[n - 1];
@@ -947,7 +976,7 @@ static void tune_tooth(int d)
 }
 static void cursor(int d, int sel)
 {
-    int n = mb.song.len;
+    int n = mb_steps(&mb.song);
     if (sel) {
         if (mb.sel_a < 0)
             mb.sel_a = mb.sel_b = mb.cursor;
@@ -991,7 +1020,7 @@ static void turn(int e, int d)
             for (i = 0; i < (d < 0 ? -d : d); i++) {
                 uint32_t w;
                 int t;
-                mb.step = (mb.step + (d > 0 ? 1 : mb.song.len - 1)) % mb.song.len;
+                mb.step = (mb.step + (d > 0 ? 1 : mb_steps(&mb.song) - 1)) % mb_steps(&mb.song);
                 for (w = mb.song.pins[mb.step], t = 0; w; w >>= 1, t++)
                     if (w & 1u)
                         mb_pluck_tooth(t, 0.7f);
@@ -1018,7 +1047,10 @@ static void turn(int e, int d)
             set_scale(ui.scale);
         }
     } else if (e == 0) {
-        if (pg == PG_EDIT)
+        if (pg == PG_EDIT && sel) {
+            ui.sel_used = 1;
+            mb_set_turns(mb.song.turns + (d > 0 ? 1 : -1));
+        } else if (pg == PG_EDIT)
             mb_set_len(mb.song.len + d);
         else
             tempo(d);
@@ -1030,6 +1062,8 @@ static void turn(int e, int d)
             mb_set_len(mb.song.len + d);
     } else if (e == 2 && pg == PG_EDIT)
         tempo(d);
+    else if (e == 2 && pg == PG_SONGS)
+        mb_set_turns(mb.song.turns + (d > 0 ? 1 : -1));
     else if (e == 3 && pg == PG_EDIT)
         shift(d);
 }
@@ -1057,8 +1091,8 @@ static void press(int b)
             mb_clear_phrase();
             mb_say("Phrase", "cleared");
         } else {
-            mb.sel_a = 0;
-            mb.sel_b = mb.song.len - 1;
+            mb.sel_a = mb.cursor / mb.song.len * mb.song.len;     /* this turn */
+            mb.sel_b = mb.sel_a + mb.song.len - 1;
         }
         return;
     }

@@ -1,4 +1,4 @@
-/* Music Box v2.2.1 - made by tools/gen_update_art.py from DM Mono and Grenze Gotisch, SIL OFL 1.1 */
+/* Music Box v3.0.0 - made by tools/gen_update_art.py from DM Mono and Grenze Gotisch, SIL OFL 1.1 */
 #pragma once
 typedef struct { char c; uint8_t w, h, adv; int8_t x, y; uint16_t at; } art_t;
 #define ART_M_N 31u

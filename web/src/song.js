@@ -1,5 +1,5 @@
-/* Music Box v2.2.1 - a tune: its SysEx form, MIDI files in and out, WAV */
-const TEETH = 27, LO = 48, HI = 95, MIN_LEN = 20, MAX_LEN = 128, NAME = 39;
+/* Music Box v3.0.0 - a tune: its SysEx form, MIDI files in and out, WAV */
+const TEETH = 27, LO = 48, HI = 95, MIN_LEN = 20, MAX_LEN = 128, MAX_TURNS = 7, NAME = 39;
 const NOTE = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const noteName = (n) => NOTE[n % 12] + (Math.floor(n / 12) - 1);
 const HEAD = [0x7D, 0x4D, 0x42];
@@ -23,19 +23,20 @@ function toothFor(s, note) {
 
 /* p: the whole frame without F0 / F7, as firmware/core/mb_song.c packs it */
 function readSong(p) {
-  const d = p.subarray(5), len = d[1] + 1, T = d[0] === 1 ? 30 : 46, P = T + TEETH;      /* format 1, up to 1.5: names of 24 bytes */
-  if (p[3] !== 2 || (d[0] !== 1 && d[0] !== 2) || d.length !== P + 4 * len + 1) return null;
-  const s = { len, spb: d[2], tex: d[3], bpm: d[4] | d[5] << 7, name: "", tune: [...d.subarray(T, P)], pins: [] };
+  /* format 1, up to 1.5: names of 24 bytes; format 3: more than one turn. pins: every turn's steps, one after the other */
+  const d = p.subarray(5), len = d[1] + 1, T = d[0] === 1 ? 30 : 46, N = T + TEETH, turns = d[0] === 3 ? d[N] : 1, P = d[0] === 3 ? N + 1 : N;
+  if (p[3] !== 2 || !(d[0] >= 1 && d[0] <= 3) || !(turns >= 1 && turns <= MAX_TURNS) || d.length !== P + 4 * len * turns + 1) return null;
+  const s = { len, turns, spb: d[2], tex: d[3], bpm: d[4] | d[5] << 7, name: "", tune: [...d.subarray(T, N)], pins: [] };
   for (let i = 6; i < T && d[i]; i++) s.name += String.fromCharCode(d[i]);
-  for (let i = 0; i < len; i++) { const o = P + 4 * i; s.pins.push((d[o] | d[o + 1] << 7 | d[o + 2] << 14 | d[o + 3] << 21) >>> 0); }
+  for (let i = 0; i < len * turns; i++) { const o = P + 4 * i; s.pins.push((d[o] | d[o + 1] << 7 | d[o + 2] << 14 | d[o + 3] << 21) >>> 0); }
   return s;
 }
 function writeSong(s, slot = 0x7F) {
   const name = s.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").replace(/[^ -~]/g, "?").slice(0, NAME);
-  const b = [2, s.len - 1, s.spb, s.tex, s.bpm & 127, s.bpm >> 7];
+  const turns = s.turns || 1, b = [turns > 1 ? 3 : 2, s.len - 1, s.spb, s.tex, s.bpm & 127, s.bpm >> 7];
   for (let i = 0; i <= NAME; i++) b.push(i < name.length ? name.charCodeAt(i) : 0);
-  b.push(...s.tune);
-  for (let i = 0; i < s.len; i++) for (let k = 0; k < 4; k++) b.push(((s.pins[i] || 0) >>> (7 * k)) & 127);
+  b.push(...s.tune); if (turns > 1) b.push(turns);
+  for (let i = 0; i < s.len * turns; i++) for (let k = 0; k < 4; k++) b.push(((s.pins[i] || 0) >>> (7 * k)) & 127);
   b.push(b.reduce((a, x) => a + x, 0) & 127);
   return Uint8Array.from([...HEAD, 2, slot, ...b]);
 }
@@ -97,12 +98,22 @@ function bestGrid(notes) {
   return best;
 }
 
+/* steps a turn, and turns, for so many steps: one turn if they fit, else whole bars to a turn, as few turns as will do and little left over */
+function windings(steps, bar) {
+  if (steps <= MAX_LEN) return { len: Math.max(MIN_LEN, steps), turns: 1 };
+  let best = { len: Math.max(MIN_LEN, Math.floor(MAX_LEN / bar) * bar || MAX_LEN), turns: MAX_TURNS };
+  if (Number.isInteger(bar)) for (let len = Math.floor(MAX_LEN / bar) * bar; len >= MIN_LEN; len -= bar) { const turns = Math.ceil(steps / len); if (turns <= best.turns) best = { len, turns }; }
+  else best.len = MAX_LEN, best.turns = Math.min(MAX_TURNS, Math.ceil(steps / MAX_LEN));
+  return best;
+}
+
 /* notes: [{t in beats, n}], from beat `from`: a tune for 27 teeth. -> { song, kept, total, moved, shift } */
-function arrange(notes, { from = 0, spb, len, bpm, name, tex = 0, shift = null }) {
+function arrange(notes, { from = 0, spb, len, turns = 1, bpm, name, tex = 0, shift = null }) {
+  const steps = len * turns;
   const cells = new Map();
   for (const x of notes) {
     const s = Math.round((x.t - from) * spb);
-    if (s >= 0 && s < len) cells.set(s * 128 + x.n, { s, n: x.n });
+    if (s >= 0 && s < steps) cells.set(s * 128 + x.n, { s, n: x.n });
   }
   const all = [...cells.values()], total = all.length;
   if (shift === null) {                  /* the transposition that needs the least folding: octaves first, then keys */
@@ -126,14 +137,14 @@ function arrange(notes, { from = 0, spb, len, bpm, name, tex = 0, shift = null }
   let tune = [...use].sort((a, b) => b[1] - a[1]).slice(0, TEETH).map((x) => x[0]);
   const have = new Set(tune);
   let kept = 0;
-  const pins = Array(len).fill(0);
+  const pins = Array(steps).fill(0);
   for (const x of all) if (!have.has(x.m)) { const alt = tune.find((n) => (n - x.m) % 12 === 0); if (alt === undefined) x.m = -1; else { x.m = alt; moved++; } }
   const pcs = new Set(tune.map((n) => n % 12)), mid = tune.length ? tune.reduce((a, b) => a + b, 0) / tune.length : 72;
   for (const n of [...Array(HI - LO + 1).keys()].map((i) => i + LO).filter((n) => !have.has(n)).sort((a, b) => (pcs.has(b % 12) - pcs.has(a % 12)) || Math.abs(a - mid) - Math.abs(b - mid)))
     if (tune.length < TEETH) tune.push(n);
   tune.sort((a, b) => a - b);
   for (const x of all) if (x.m >= 0) { kept++; pins[x.s] = (pins[x.s] | 1 << tune.indexOf(x.m)) >>> 0; }
-  return { song: { name, len, spb, bpm, tex, tune, pins }, kept, total, moved, shift };
+  return { song: { name, len, turns, spb, bpm, tex, tune, pins }, kept, total, moved, shift };
 }
 
 function midiFile(s) {
@@ -145,7 +156,7 @@ function midiFile(s) {
   out.push(0, 0xFF, 3, nm.length, ...nm, 0, 0xFF, 0x51, 3, us >> 16 & 255, us >> 8 & 255, us & 255, 0, 0xC0, 10);   /* General MIDI 11: music box */
   let at = 0;
   for (const [t, on, n] of ev) { vlq(t - at); at = t; out.push(on ? 0x90 : 0x80, n, on ? 100 : 0); }
-  vlq(Math.max(0, Math.round(s.len * step) - at)); out.push(0xFF, 0x2F, 0);
+  vlq(Math.max(0, Math.round(s.pins.length * step) - at)); out.push(0xFF, 0x2F, 0);
   const l = out.length;
   return Uint8Array.from([77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, TPB >> 8, TPB & 255, 77, 84, 114, 107, l >>> 24, l >> 16 & 255, l >> 8 & 255, l & 255, ...out]);
 }
@@ -159,12 +170,12 @@ function wavFile(l, r, rate) {
   return new Uint8Array(b.buffer);
 }
 
-/* the machine itself, faster than time: so many turns of the cylinder, then the last notes ringing out */
+/* the machine itself, faster than time: the tune so many times through, then the last notes ringing out */
 async function renderSong(core, frame, par, turns, onPct) {
   core.do({ t: "sx", d: frame });
   par.forEach((v, i) => core.do({ t: "sx", d: Uint8Array.from([...HEAD, 6, i, i === 4 || i === 12 || i === 13 ? 0 : v]) }));   /* no arpeggio, MIDI out or MIDI clock */
   /* it stops where the cylinder has come round, not by the clock: Whirr and Age do not turn it evenly */
-  const s = readSong(frame), most = Math.round(turns * s.len * 60 * 44100 / (s.bpm * s.spb) * 1.1) + 44100 * 6, TAIL = 44100 * 4;
+  const s = readSong(frame), most = Math.round(turns * s.pins.length * 60 * 44100 / (s.bpm * s.spb) * 1.1) + 44100 * 6, TAIL = 44100 * 4;
   const L = new Float32Array(most + TAIL), R = new Float32Array(most + TAIL);
   let end = most, step = -1, gone = -1, i = 0, tick = 0;
   core.do({ t: "sx", d: Uint8Array.from([...HEAD, 7, 1]) });
@@ -174,7 +185,7 @@ async function renderSong(core, frame, par, turns, onPct) {
     if (on) {
       const at = new Int32Array(core.ex.memory.buffer, core.ex.w_state(), 2);
       if (at[0] !== step) { step = at[0]; gone++; }
-      if (i >= most || (gone >= turns * s.len - 1 && at[1] > 0.9 * 2 ** 31)) { end = i; core.do({ t: "sx", d: Uint8Array.from([...HEAD, 7, 0]) }); }
+      if (i >= most || (gone >= turns * s.pins.length - 1 && at[1] > 0.9 * 2 ** 31)) { end = i; core.do({ t: "sx", d: Uint8Array.from([...HEAD, 7, 0]) }); }
     }
     if (i > tick) { tick = i + 65536; onPct(Math.min(1, i / (end + (end === most ? 0 : TAIL)))); await new Promise((ok) => setTimeout(ok)); }
   }

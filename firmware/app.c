@@ -1,7 +1,8 @@
-/* Music Box v2.2.1 - the FM-1 around the core: sound out, MIDI, the panel, the screen, storage, Bluetooth.
+/* Music Box v3.0.0 - the FM-1 around the core: sound out, MIDI, the panel, the screen, storage, Bluetooth.
  * Part of fm1-base's unity build (device/unity.c). SPDX-License-Identifier: MPL-2.0 */
 
 /* the panel's order is the core's: refuse to build if fm1-base ever changes it */
+typedef char tune_fits_check[sizeof(mb_song_t) <= PLAT_STORE_MAX ? 1 : -1];
 typedef char panel_order_check[(int)B_FX == (int)MBB_FX && (int)B_SAVE == (int)MBB_SAVE && (int)B_OCTUP == (int)MBB_OCTUP &&
                                (int)EN_SELECT == (int)MBE_SELECT && (int)EN_K4 == (int)MBE_K4 && NKEYS == MB_TEETH ? 1 : -1];
 
@@ -16,14 +17,9 @@ uint32_t mbp_lock(void) { return plat_lock(); }
 void mbp_unlock(uint32_t f) { plat_unlock(f); }
 int mbp_load(int i, mb_song_t *s)
 {
-    int n = plat_store_load(OBJ_SONG0 + (uint32_t)i, s, sizeof *s);
-    if (n == (int)sizeof *s - (MB_NAME - 24)) {
-        mb_song_widen(s);
-        return 0;
-    }
-    return n == (int)sizeof *s ? 0 : -1;
+    return mb_song_kept(s, plat_store_load(OBJ_SONG0 + (uint32_t)i, s, sizeof *s)) ? 0 : -1;
 }
-int mbp_save(int i, const mb_song_t *s) { return plat_store_save(OBJ_SONG0 + (uint32_t)i, s, sizeof *s); }
+int mbp_save(int i, const mb_song_t *s) { return plat_store_save(OBJ_SONG0 + (uint32_t)i, s, mb_song_bytes(s)); }
 void mbp_save_params(void) { par_changed = plat_ms() | 1u; }
 void mbp_midi(uint8_t st, uint8_t d1, uint8_t d2)
 {

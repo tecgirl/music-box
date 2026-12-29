@@ -1,4 +1,4 @@
-# Music Box v2.2.1 for the M-Vave FM-1
+# Music Box v3.0.0 for the M-Vave FM-1
 
 A cylinder music box that plays in your browser and on the FM-1 synthesizer.
 
@@ -32,19 +32,21 @@ ALGORITHM picks the texture and PRESETS picks the tune, on every page. K1 to K4 
 | Button | Page | SELECT | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- | --- |
 | HOME | The cylinder | Turn it by hand | Tempo | Length | Room | Whirr |
-| EDIT | Pin the cylinder | Step | Length | Steps a beat | Tempo | Shift the tune |
+| EDIT | Pin the cylinder | Step | Length (with SEL held: turns) | Steps a beat | Tempo | Shift the tune |
 | GLO | Tune the comb | Tooth | Tooth | Semitone | Octave | Scale |
 | FX | Texture | | Decay | Brightness | Age | Whirr |
 | ENV | Synth | | Attack | Damper | Detune | Octave |
 | ARP | Arpeggiator | | Pattern | Octaves | Rate | Gate |
-| SEQ | Tune sheet | Tune | Tempo | Length | | |
+| SEQ | Tune sheet | Tune | Tempo | Length | Turns | |
 | LFO | Connections | Choose a speaker | Bluetooth | Clock | MIDI out | |
 
 ### Playing and making tunes
 
 - **Pin:** in EDIT, a key adds its note at the current step, or takes it away. The keys play the notes they would on a piano, sharps included. A note the comb doesn't have tunes a tooth the tune isn't using. SELECT moves through the steps.
 - **Octave:** OCT− and OCT+ move the keys down or up an octave, on every page. The comb's range is C3 to B6.
-- **Phrases:** in EDIT, hold SEL and turn SELECT to select. With SEL held, REC copies, PLAY pastes, OCT− clears, and OCT+ selects everything.
+- **Phrases:** in EDIT, hold SEL and turn SELECT to select. With SEL held, REC copies, PLAY pastes, OCT− clears, and OCT+ selects the whole turn. A phrase can be up to one turn long.
+- **Longer tunes:** SEQ, then KNOB3 sets the turns. In EDIT, SELECT goes on from one turn into the next. To repeat a turn, copy it and paste it into another.
+- **MIDI files:** open the page on a computer, press **Import a MIDI file**, then **Send to FM-1**. A long file fills as many turns as it needs. Press SAVE on the FM-1 to keep it.
 - **Record:** REC, then play along. A note that no tooth has tunes one the tune isn't using.
 - **New tune:** SEQ, then SEL. **SAVE** keeps it in one of 24 places. A save silences the sound for a moment.
 - **Arpeggiator:** ARP turns it on, and off again from its own page. SEL latches the chord.
@@ -60,7 +62,7 @@ ALGORITHM picks the texture and PRESETS picks the tune, on every page. K1 to K4 
 
 ## Tunes
 
-A tune is 20 to 128 steps around the cylinder. A step can hold any number of the 27 teeth, and each tooth can be any semitone from C3 to B6, set separately for every tune.
+A tune is 20 to 128 steps around the cylinder, and up to 7 turns: 896 steps, or nearly 2 minutes at 120 bpm with 4 steps a beat. As a turn ends the cylinder moves along a little, as on the long-playing boxes of the 1800s, and the next turn's pins come under the teeth. All the turns share the 27 teeth. A step can hold any number of the 27 teeth, and each tooth can be any semitone from C3 to B6, set separately for every tune.
 
 The sixteen presets are public-domain works, arranged for 27 teeth: Für Elise, Canon in D, Clair de Lune, The Blue Danube, Eine kleine Nachtmusik, Ave Maria, Dance of the Sugar Plum Fairy, Greensleeves, Amazing Grace, Brahms' Lullaby, Ode to Joy, A Musical Snuffbox, In the Hall of the Mountain King, Gymnopédie No. 1, Daisy Bell, and Carol of the Bells. All but two were read from or checked against scores: Mutopia Project; the Belaieff edition for the Snuffbox; Leontovych's own Ukrainian setting for the Carol (not the 1936 English arrangement, which is under copyright); and John Chambers' transcription for Daisy Bell. Sugar Plum Fairy and Ode to Joy were written without a score to check against.
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Music Box for FM-1</title>
 <meta name="claude:search" content="A playable 27-tooth cylinder music box in the browser, and the firmware companion for the M-Vave FM-1 synthesizer. Click pins onto a spinning brass cylinder, pick one of five combs, tune every tooth, import and export MIDI, export WAV, and use the on-screen FM-1. Walnut, brass, and dark grey; a music box simulator and step sequencer.">
-<!-- Music Box v2.2.1 -->
+<!-- Music Box v3.0.0 -->
 <style>
 /*FONTS*/
 :root{color-scheme:light;--slate:#28292c;--deep:#191a1c;--edge:#5a5c61;--paper:#e9e7e2;--card:#f5f4f1;--line:#b8b6b1;--brass:#e3b04f;--enamel:#46d3c5;--ink:#1d1e20;--mute:#5d5b57}
@@ -35,6 +35,7 @@ input[type=range]{accent-color:var(--brass);width:100%;height:28px;margin:0}
 .box{position:relative}
 #cyl{display:block;width:100%;height:clamp(340px,47vw,560px);cursor:crosshair;touch-action:pan-y;border-radius:12px}
 #tip{position:absolute;pointer-events:none;background:var(--deep);padding:3px 9px;border-radius:6px;font-size:13px;white-space:nowrap}
+.sendon{padding-block:4px 14px}.sendon b{font-weight:400}.sendon .fill,.sendon .fill:hover{background:var(--brass);color:var(--ink);border-color:var(--brass)}
 .bar{display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr)) auto;gap:10px 22px;align-items:end;padding-block:14px 8px}
 .bar label,.sl{display:grid;font-size:14px}.bar b,.sl b{font-weight:400;font-variant-numeric:tabular-nums;float:right}
 #play{background:var(--brass);color:var(--deep);border:0;font-size:16px;min-width:128px;min-height:56px;border-radius:28px}#play:hover{background:#f2c670}
@@ -57,12 +58,13 @@ input[type=range]{accent-color:var(--brass);width:100%;height:28px;margin:0}
   <div class="bar">
     <button id="play">Play</button>
     <label for="bpm"><span>Tempo <b id="bpmv"></b></span><input type="range" id="bpm" min="20" max="300"></label>
-    <label for="len" title="Steps around the cylinder, and the seconds one turn takes"><span>Length <b id="lenv"></b></span><input type="range" id="len" min="20" max="128"></label>
+    <label for="len" title="Steps once around the cylinder, and how long the whole tune takes"><span>Length <b id="lenv"></b></span><input type="range" id="len" min="20" max="128"></label>
     <label for="room" title="How much of a room the box is heard in"><span>Room <b id="roomv"></b></span><input type="range" id="room" min="0" max="127"></label>
     <label for="whirr" title="How far the tempo swings, faster and slower, either side of the one you set"><span>Whirr <b id="whirrv"></b></span><input type="range" id="whirr" min="0" max="127"></label>
     <label for="vol"><span>Volume <b id="volv"></b></span><input type="range" id="vol" min="0" max="100" value="80"></label>
     <button id="rew">Back to the start</button>
   </div>
+  <div class="row sendon" id="sendon" hidden><b id="sowhat"></b><button class="fill" id="sogo">Send to FM-1</button><button id="sono">Not now</button><span id="sosay" role="status"></span></div>
   <div class="tex" id="tex" role="group" aria-label="Texture"></div>
 </div></section>
 
@@ -72,6 +74,7 @@ input[type=range]{accent-color:var(--brass);width:100%;height:28px;margin:0}
 .gridwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#faf9f7}
 #grid{display:block;touch-action:pan-x pan-y}
 .tools{margin-block:12px}
+.turns{margin-bottom:12px}.turns #tabs{gap:4px}.turns #tabs button{min-width:40px}.turns [aria-pressed=true]{background:var(--slate);color:var(--paper)}
 .tools .on{background:var(--slate);color:var(--paper)}
 .teeth{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:12px}
 .teeth strong{min-width:128px}
@@ -79,6 +82,7 @@ input[type=range]{accent-color:var(--brass);width:100%;height:28px;margin:0}
 </style>
 <section class="compose" aria-labelledby="hc"><div class="in">
   <div class="head"><h2 id="hc">Pin your own</h2><p>Each row is a tooth, each column a step of the cylinder. Click to add or remove a pin. Drag to draw.</p></div>
+  <div class="row turns" role="group" aria-label="Turns of the cylinder"><span>Turn</span><span id="tabs" class="row"></span><button id="tadd">Add a turn</button><button id="tdup">Copy this turn</button><button id="tdel">Remove this turn</button></div>
   <div class="gridwrap" id="gw"><canvas id="grid" tabindex="0" role="application" aria-label="Pin grid. Arrow keys move, Enter or Space toggles a pin, Shift with left and right selects a phrase."></canvas></div>
   <div class="row tools" role="toolbar" aria-label="Phrases">
     <button id="tsel" aria-pressed="false">Select a phrase</button><button id="copy">Copy</button><button id="cut">Cut</button><button id="paste">Paste</button><button id="clear">Clear</button>
@@ -162,7 +166,7 @@ dialog h2{font-size:32px;margin-bottom:12px}dialog label{display:grid;gap:3px;fo
 <section class="out"><div class="in">
   <div><h2>Take a tune with you</h2>
     <div class="row"><label class="file fill" for="fmid">Import a MIDI file</label><input class="vh" type="file" id="fmid" accept=".mid,.midi,audio/midi"><button id="xmid">Export MIDI</button></div>
-    <div class="row" style="margin-top:10px"><button id="xwav">Export sound (WAV)</button><label class="row" for="turns">Turns <select id="turns"><option>1</option><option selected>2</option><option>4</option><option>8</option></select></label></div>
+    <div class="row" style="margin-top:10px"><button id="xwav">Export sound (WAV)</button><label class="row" for="turns">Times through <select id="turns"><option>1</option><option selected>2</option><option>4</option><option>8</option></select></label></div>
     <div class="row" style="margin-top:10px"><button id="xbox">Export tune file</button><label class="file" for="fbox">Open a tune file</label><input class="vh" type="file" id="fbox" accept=".json,.musicbox"></div>
     <p id="exsay" role="status"></p></div>
   <div><h2>Connect</h2>
@@ -188,7 +192,7 @@ dialog h2{font-size:32px;margin-bottom:12px}dialog label{display:grid;gap:3px;fo
 <dialog id="mdlg" aria-labelledby="mh"><h2 id="mh">Arrange for 27 teeth</h2>
   <label for="mname">Name<input type="text" id="mname" maxlength="39"></label>
   <div id="mtracks" role="group" aria-label="Tracks" style="margin-top:12px"></div>
-  <div class="g"><label for="mfrom">Start at bar<input type="number" id="mfrom" min="1" value="1"></label><label for="mlen">Steps on the cylinder<input type="number" id="mlen" min="20" max="128"></label>
+  <div class="g"><label for="mfrom">Start at bar<input type="number" id="mfrom" min="1" value="1"></label><label for="mlen">Steps a turn<input type="number" id="mlen" min="20" max="128"></label><label for="mturns">Turns of the cylinder<input type="number" id="mturns" min="1" max="7"></label>
     <label for="mspb">Steps a beat<select id="mspb"></select></label><label for="mshift">Transpose<select id="mshift"></select></label></div>
   <p id="msum" aria-live="polite"></p>
   <div class="row" style="margin-top:16px"><button class="fill" id="mgo">Pin it</button><button id="mhear">Listen</button><button id="mno">Cancel</button></div>

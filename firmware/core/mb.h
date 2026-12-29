@@ -1,12 +1,14 @@
-/* Music Box v2.2.1 - the portable core: tunes, sound, mechanism, arpeggiator, screen.
+/* Music Box v3.0.0 - the portable core: tunes, sound, mechanism, arpeggiator, screen.
  * No platform code here: the FM-1 (firmware/app.c) and the browser (web/glue.c) both compile these same files. */
 #pragma once
 #include <stdint.h>
 
-#define MB_VERSION "2.2.1"
+#define MB_VERSION "3.0.0"
 #define MB_TEETH 27
 #define MB_MINLEN 20
-#define MB_MAXLEN 128
+#define MB_MAXLEN 128                    /* steps once round the cylinder */
+#define MB_TURNS 7                       /* times round, the cylinder moving along by one each time: a longer tune */
+#define MB_STEPS (MB_MAXLEN * MB_TURNS)
 #define MB_NAME 40                       /* 39 characters and the end */
 #define MB_NOTE_LO 48                    /* C3 */
 #define MB_NOTE_HI 95                    /* B6 */
@@ -14,16 +16,23 @@
 #define MB_NUSER 24
 #define MB_NSONG (MB_NPRESET + MB_NUSER)
 #define MB_RATE 44100.0f
+#if defined(MB_FM1) && !defined(PLAT_HOST)   /* big buffers: the FM-1's second RAM (zero at the start, as .bss) */
+#define MB_POOL __attribute__((section(".pool")))
+#else
+#define MB_POOL
+#endif
 
 enum { TEX_COMB, TEX_MANDOLIN, TEX_PIANO, TEX_HARP, TEX_ZITHER, MB_NTEX };
 
 typedef struct {
     char name[MB_NAME];
-    uint8_t len, spb, tex, rsv;          /* steps on the cylinder; steps a beat; TEX_* */
+    uint8_t len, spb, tex, turns;        /* steps once round; steps a beat; TEX_*; times round (0, before 3.0: 1) */
     uint16_t bpm, rsv2;
     uint8_t tune[MB_TEETH], pad;         /* each tooth's note, C3 .. B6 */
-    uint32_t pins[MB_MAXLEN];            /* bit t: a pin for tooth t */
+    uint32_t pins[MB_STEPS];             /* bit t: a pin for tooth t; one turn after the other */
 } mb_song_t;
+static inline int mb_steps(const mb_song_t *s) { return s->len * s->turns; }
+
 
 typedef struct {
     const char *name, *by;
@@ -82,13 +91,15 @@ void mb_song_load(int slot);
 int mb_song_save(int slot);              /* 0 = kept */
 int mb_song_used(int slot);
 void mb_song_name(int slot, char out[MB_NAME]);
-void mb_song_widen(mb_song_t *s);        /* a tune stored by 1.5 or before, whose name had 24 bytes, into this shape */
 void mb_song_new(void);
 int mb_song_ok(mb_song_t *s);            /* clamps what can be clamped; 0 = not a song */
 uint32_t mb_pin_hand(int step, int tooth);   /* 30 bits that are this pin's own: how the hand that set it slipped */
 void mb_pin(int step, int tooth, int on);
 int mb_tooth_for(int note, int make);    /* the tooth of a note, or -1; make: tune one the tune does not use to it */
 void mb_set_len(int n);
+void mb_set_turns(int n);
+uint32_t mb_song_bytes(const mb_song_t *s);  /* what a store has to keep of it */
+int mb_song_kept(mb_song_t *s, int n);   /* n bytes came back from a store: 1 = that is a tune, of this version or an older one */
 void mb_changed(void);
 void mb_copy(void);
 void mb_paste(void);
@@ -97,7 +108,8 @@ void mb_param(int id, int v);
 
 /* SysEx (the bytes between F0 and F7), the same from the page, the emulator and a cable. 1 = ours */
 int mb_sysex(const uint8_t *p, uint32_t n);
-uint32_t mb_song_pack(const mb_song_t *s, int slot, uint8_t *out);   /* 7D 4D 42 02 slot ... ; at most 640 bytes */
+uint32_t mb_song_pack(const mb_song_t *s, int slot, uint8_t *out);   /* 7D 4D 42 02 slot ... */
+#define MB_WIRE (5 + 6 + MB_NAME + MB_TEETH + 1 + 4 * MB_STEPS + 1)
 
 /* screen and panel (main loop) */
 extern uint16_t mb_fb[240 * 240];        /* RGB565, native order */

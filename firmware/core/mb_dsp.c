@@ -1,4 +1,4 @@
-/* Music Box v2.2.1 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
+/* Music Box v3.0.0 - the comb, the mechanism that turns the cylinder, and the arpeggiator.
  *
  * A tooth is a steel cantilever: a strong fundamental and a few inharmonic partials (6.27, 17.5 times it) that die at
  * once. Each partial is a two-pole resonator, struck from rest, so a note starts at zero and never clicks. Plucking a
@@ -9,11 +9,6 @@
 #define NV 20                            /* voices */
 #define NP 8                             /* partials a voice */
 #define BLK 32u                          /* events land on this grid: 0.7 ms */
-#if defined(MB_FM1) && !defined(PLAT_HOST)
-#define MB_POOL __attribute__((section(".pool")))
-#else
-#define MB_POOL
-#endif
 
 typedef struct {
     float a[NP], b[NP], y1[NP], y2[NP];
@@ -345,7 +340,7 @@ void mb_all_off(void) { push(EV_ALLOFF, 0, 0.0f); }
 /* a tune recorded as it is played: the nearest step; a note no tooth has retunes one the tune does not use */
 static void record_tooth(int t)
 {
-    int s = (mb.step + (mb.phase >> 31)) % mb.song.len;
+    int s = (mb.step + (mb.phase >> 31)) % mb_steps(&mb.song);
     if (mb.rec && mb.playing) {
         mb.song.pins[s] |= 1u << t;
         mb.dirty = 1;
@@ -419,7 +414,7 @@ static void midi_release(void)
 /* where in its turn the cylinder is, -1 .. 1: no arbor is quite true, so it leans on the comb once a turn */
 static float lean(void)
 {
-    float x = 6.2831853f * ((float)mb.step + (float)(mb.phase >> 8) * (1.0f / 16777216.0f)) / (float)mb.song.len;
+    float x = 6.2831853f * ((float)(mb.step % mb.song.len) + (float)(mb.phase >> 8) * (1.0f / 16777216.0f)) / (float)mb.song.len;
     x = x >= 6.2831853f ? 0.0f : x;
     return x < 3.1415927f ? sinx(x) : -sinx(x - 3.1415927f);
 }
@@ -441,7 +436,7 @@ static void at_step(void)
     uint32_t w;
     int t, beat = mb.step % (mb.song.spb ? mb.song.spb : 1) == 0;
     midi_release();
-    if (mb.step >= mb.song.len)
+    if (mb.step >= mb_steps(&mb.song))
         mb.step = 0;
     w = mb.song.pins[mb.step];
     for (t = 0; w; t++, w >>= 1)
@@ -475,7 +470,7 @@ void mb_play(int on)
     if (on && !mb.playing) {
         sway_ph = 0.0f;                  /* (from the set tempo, and up) */
         mb.phase = 0xFFFFFFFFu;          /* the step under the comb sounds at once */
-        mb.step = (mb.step + mb.song.len - 1) % mb.song.len;
+        mb.step = (mb.step + mb_steps(&mb.song) - 1) % mb_steps(&mb.song);
         ext_target = -(float)mb.song.spb / 24.0f;    /* the first tick after Start is step 1 itself */
     } else if (!on && mb.playing) {
         nlate = 0;
@@ -549,7 +544,7 @@ static void mechanism(uint32_t n)
         was = mb.phase;
         mb.phase += inc * n;
         if (mb.phase < was) {
-            mb.step = mb.step + 1 >= mb.song.len ? 0 : mb.step + 1;
+            mb.step = mb.step + 1 >= mb_steps(&mb.song) ? 0 : mb.step + 1;
             at_step();
         }
     }

@@ -1,4 +1,4 @@
-/* Music Box v2.2.1 - the page */
+/* Music Box v3.0.0 - the page */
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const a in p) a in e ? e[a] = p[a] : e.setAttribute(a, p[a]); e.append(...k); return e; };
 const store = { get(k) { try { return localStorage.getItem("musicbox." + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("musicbox." + k, v); } catch { /* a private window */ } } };
@@ -8,12 +8,13 @@ const sx = (...b) => Engine.send({ t: "sx", d: Uint8Array.from([...HEAD, ...b]) 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const TEXTURE = [["Single comb", "One comb, one pluck a pin"], ["Mandolin", "Teeth in unison, singing"], ["Pianoforte", "A loud comb and a soft one"], ["Harp-Aeolian", "A second comb, an octave up"], ["Zither", "A tissue roll on the teeth"]];
-const NP = PRESETS.length, NUSER = 24, SONG_BYTES = 588;
+const NP = PRESETS.length, NUSER = 24, SONG_BYTES = 3660;   /* (588 up to 2.2, when a tune had one turn) */
 /* the presets' names up to 1.5, when a name had 23 characters */
 const WERE = { "Blue Danube": "The Blue Danube", "Kleine Nachtmusik": "Eine kleine Nachtmusik", "Sugar Plum Fairy": "Dance of the Sugar Plum Fairy", "Brahms Lullaby": "Brahms' Lullaby" };
 
 /* ---------------------------------------------------------------- state --- */
 let song = null, frameNow = null, st = null, par = new Uint8Array(18), users = null, undoS = [], redoS = [], travelling = false, lastEdit = 0, lastSlot = -1;
+let turnV = 0, follow = true;             /* the turn in the grid; it goes along with the music until another is chosen */
 let tooth = 12, cur = { s: 0, t: 12 }, sel = null, clip = null, selecting = false;
 const plucked = Array(TEETH).fill(0), seen = Array(TEETH).fill(-1);
 let posAt = 0, pos = 0;
@@ -38,7 +39,7 @@ function onState(m) {
 
 function newSong(frame) {
   const s = readSong(frame), slot = st ? st[3] : 0;
-  if (slot !== lastSlot) { undoS = carry ? [carry] : []; redoS = []; sel = null; carry = null; }
+  if (slot !== lastSlot) { turnV = 0; follow = true; undoS = carry ? [carry] : []; redoS = []; sel = null; carry = null; }
   else if (frameNow && !travelling) {
     const only = song && s.pins.join() === song.pins.join() && s.tune.join() === song.tune.join(), now = Date.now();   /* a slider's drag is one change */
     if (!(only && now - lastEdit < 700)) undoS.push(frameNow);
@@ -46,10 +47,10 @@ function newSong(frame) {
     lastEdit = now; redoS = [];
   }
   travelling = false; lastSlot = slot; frameNow = frame; song = s;
-  cur.s = Math.min(cur.s, s.len - 1);
-  if (sel && sel[1] >= s.len) sel = null;
+  cur.s = Math.min(cur.s, s.pins.length - 1); turnV = Math.min(turnV, s.turns - 1);
+  if (sel && sel[1] >= s.pins.length) sel = null;
   store.set("draft", b64(frame)); store.set("slot", slot); store.set("presets", NP);
-  showSong(); sizeGrid(); drawGrid();
+  showSong(); sizeGrid(); drawGrid(); showTurns();
 }
 const put = (s) => Engine.send({ t: "sx", d: writeSong(s) });
 const edit = (fn) => { const s = structuredClone(song); fn(s); put(s); };
@@ -57,8 +58,8 @@ function travel(from, to) { if (!from.length) return; to.push(frameNow); travell
 
 function showSong() {
   $("bpm").value = song.bpm; $("bpmv").textContent = song.bpm + " bpm";
-  $("len").value = song.len; const sec = song.len * 60 / (song.bpm * song.spb);
-  $("lenv").textContent = `${song.len} · ${sec.toFixed(sec < 10 ? 1 : 0)} s`;
+  $("len").value = song.len; const sec = song.pins.length * 60 / (song.bpm * song.spb);
+  $("lenv").textContent = `${song.len} · ${sec < 100 ? sec.toFixed(sec < 10 ? 1 : 0) + " s" : Math.floor(sec / 60) + ":" + String(Math.round(sec % 60)).padStart(2, "0")}`;
   if (document.activeElement !== $("name")) { $("name").value = title(); fitName(); }
   $("spb").value = song.spb;
   [...$("tex").children].forEach((b, i) => b.setAttribute("aria-pressed", i === song.tex));
@@ -225,7 +226,7 @@ function drawCyl() {
   C.clearRect(0, 0, W, H);
   let gr;
   C.save(); C.beginPath(); C.roundRect(0, 0, W, H, 12); C.clip(); C.drawImage(box, 0, 0, W, H);
-  { let d = p - spinAt; spinAt = p; if (d < -n / 2) d += n; else if (d > n / 2) d -= n; spin += d * dth; }
+  { let d = p - spinAt; spinAt = p; const all = song.pins.length; if (d < -all / 2) d += all; else if (d > all / 2) d -= all; spin += d * dth; }
   barrel(g);
   /* the shadow the cylinder throws on them, its arbor, and the bed plate in front */
   { const y0 = pt(g, 0, g.yc - R, g.zc)[1] - 34, y1 = pt(g, 0, g.yt, 20)[1] + 30, l = pt(g, g.X0 - L, g.yc, g.zc), v = pt(g, g.X0 + L, g.yc, g.zc); gr = C.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, "rgb(5 2 1/0)"); gr.addColorStop(.35, "rgb(24 12 2/.42)"); gr.addColorStop(.85, "rgb(24 12 2/.5)"); gr.addColorStop(1, "rgb(5 2 1/0)"); C.fillStyle = gr; C.fillRect(l[0], y0, v[0] - l[0], y1 - y0); }
@@ -241,17 +242,19 @@ function drawCyl() {
   if (song.tex === 1) for (let t = 3; t < TEETH; t += 3) ring(-L + t * tw, "rgb(70 20 10/.35)", 1);
   if (song.tex === 2) ring(-L + 9 * tw, "rgb(40 20 0/.75)", 3);
   /* what is on it */
-  const k0 = Math.ceil((PHI - TILT - 1.5) / dth), k1 = Math.floor((PHI - TILT + 1.5) / dth), base = Math.floor(p), fr = p - base;
+  const k0 = Math.ceil((PHI - TILT - 1.5) / dth), k1 = Math.floor((PHI - TILT + 1.5) / dth), base = Math.floor(p), fr = p - base, all = song.pins.length;
+  /* as a turn ends the cylinder moves along by a little, and the next one's pins, a little to the side till then, come under the teeth */
+  const lap = Math.floor(p / n), left = (lap + 1) * n - p, along = lap + (left < 1.5 ? 1 - left / 1.5 : 0);
   const pw = Math.max(3, Math.min(9, tw * .42)), ph = Math.max(2.5, Math.min(6, R * dth * .55));
   for (let k = k0 - 1; k <= k1 + 1; k++) {
     const a = PHI - (k - fr) * dth; if (a < TILT - 1.5 || a > TILT + 1.5) continue;
-    const s = ((base + k) % n + n) % n, z = Math.cos(a - TILT), bits = song.pins[s];
+    const s = ((base + k) % all + all) % all, aside = song.turns > 1 ? (Math.floor((base + k) / n) - along) * tw * .5 : 0, z = Math.cos(a - TILT), bits = song.pins[s];
     if (sel && s >= sel[0] && s <= sel[1]) poly([on(g, -L, a - dth / 2), on(g, L, a - dth / 2), on(g, L, a + dth / 2), on(g, -L, a + dth / 2)], "rgb(20 150 140/.35)");
-    if (s === 0) seg(a, "rgb(255 250 230/.75)"); else if (s % song.spb === 0) seg(a, `rgb(50 20 0/${.28 * z})`);
+    if (s % n === 0) seg(a, "rgb(255 250 230/.75)"); else if (s % song.spb === 0) seg(a, `rgb(50 20 0/${.28 * z})`);
     for (let t = 0; t < TEETH; t++) {
       if (!(bits >>> t & 1)) continue;
       const hd = hand(s, t), old = par[17] / 127, high = 1 + old * .45 * ((hd >> 10 & 1023) / 511.5 - 1);
-      const q = on(g, -L + (t + .5) * tw + old * tw * .10 * ((hd >> 20) / 511.5 - 1), a - old * .55 * dth * (hd & 1023) / 1023, R + 4 * high);
+      const q = on(g, -L + (t + .5) * tw + aside + old * tw * .10 * ((hd >> 20) / 511.5 - 1), a - old * .55 * dth * (hd & 1023) / 1023, R + 4 * high);
       const h = Math.max(1.5, (ph * z + 1) * high) * q[2], hot = k === 0 && st && st[2] && fr < .6;
       const soft = song.tex === 2 && t < 9 ? .65 : 1, parts = song.tex === 1 ? [[-.32, .9], [-.11, .3], [.11, -.3], [.32, -.9]] : [[0, 0]];
       for (const [dx, dy] of parts) {
@@ -281,8 +284,8 @@ function drawCyl() {
   if (song.tex === 4) { const q = T(-L - 8, long * .27), r = T(L + 8, long * .27), v = C.createLinearGradient(0, q[1] - 6, 0, q[1] + 6); v.addColorStop(0, "#fff"); v.addColorStop(1, "#dcae9f"); C.strokeStyle = v; C.lineWidth = Math.max(6, H * .022); C.lineCap = "round"; C.beginPath(); C.moveTo(q[0], q[1]); C.lineTo(r[0], r[1]); C.stroke(); C.lineCap = "butt"; }
   lever(g);
   /* the name, engraved on the plate, and the notes on the comb */
-  const f0 = at(0, long, g.zp)[1], f1 = pt(g, 0, H * .468, g.zp)[1]; C.textAlign = "center"; C.textBaseline = "middle"; const eng = (px) => { C.font = `600 ${px}px "Grenze Gotisch", serif`; }, fs = clampN((f1 - f0) * .66, 11, 27); eng(fs); { const w = C.measureText(title()).width; if (w > 2 * L) eng(fs * 2 * L / w); }
-  C.fillStyle = "rgb(255 238 190/.7)"; C.fillText(title(), W / 2 + g.X0, (f0 + f1) / 2 + 2); C.fillStyle = "#3a250b"; C.fillText(title(), W / 2 + g.X0, (f0 + f1) / 2 + 1);
+  const f0 = at(0, long, g.zp)[1], f1 = pt(g, 0, H * .468, g.zp)[1]; C.textAlign = "center"; C.textBaseline = "middle"; const eng = (px) => { C.font = `600 ${px}px "Grenze Gotisch", serif`; }, fs = clampN((f1 - f0) * .66, 11, 27); eng(fs); const name = title() + (song.turns > 1 ? `, turn ${lap % song.turns + 1} of ${song.turns}` : ""); { const w = C.measureText(name).width; if (w > 2 * L) eng(fs * 2 * L / w); }
+  C.fillStyle = "rgb(255 238 190/.7)"; C.fillText(name, W / 2 + g.X0, (f0 + f1) / 2 + 2); C.fillStyle = "#3a250b"; C.fillText(name, W / 2 + g.X0, (f0 + f1) / 2 + 1);
   if (tw > 24) { C.font = '400 10.5px "DM Mono", monospace'; C.fillStyle = "#20272c"; for (let t = 0; t < TEETH; t++) { const q = T(-L + (t + .5) * tw, root(t + .5) + 9); C.fillText(noteName(song.tune[t]), q[0], q[1]); } }
   drawLid();
   C.restore();
@@ -296,7 +299,7 @@ function under(e) {
     v = ((y - H / 2) / s - (g.yc * CT - g.zc * ST)) / R; a = TILT + Math.asin(clampN(v, -1, 1)); u = (x - W / 2) / s - g.X0;
   }
   const t = Math.floor((u + L) / tw);
-  if (Math.abs(v) < .998 && a < PHI + 4 / R && t >= 0 && t < TEETH) { const p = ahead(), s = Math.round(p + (PHI - a) / dth); return { t, k: s - p, s: ((s % n) + n) % n, on: true }; }
+  if (Math.abs(v) < .998 && a < PHI + 4 / R && t >= 0 && t < TEETH) { const p = ahead(), s = Math.round(p + (PHI - a) / dth); const all = song.pins.length; return { t, k: s - p, s: ((s % all) + all) % all, on: true }; }
   const q0 = tooth3(g, 0, 0), q1 = tooth3(g, 0, g.long), f = (y - q0[1]) / (q1[1] - q0[1]);
   if (f > 0 && f < 1.12) { const c = Math.floor(((x - W / 2) / (q0[2] + (q1[2] - q0[2]) * f) - g.X0 + L) / tw); if (c >= 0 && c < TEETH) return { t: c, comb: true }; }
   return null;
@@ -305,13 +308,13 @@ cyl.addEventListener("pointermove", (e) => {
   if (lidAt >= 0) return;
   hover = song && e.pointerType !== "touch" ? under(e) : null;
   $("tip").hidden = !hover;
-  if (hover) { const r = cyl.getBoundingClientRect(); $("tip").textContent = hover.comb ? noteName(song.tune[hover.t]) : `${noteName(song.tune[hover.t])}, step ${hover.s + 1}`; $("tip").style.left = clampN(e.clientX - r.left + 14, 0, W - 120) + "px"; $("tip").style.top = Math.max(0, e.clientY - r.top - 36) + "px"; }
+  if (hover) { const r = cyl.getBoundingClientRect(); $("tip").textContent = hover.comb ? noteName(song.tune[hover.t]) : `${noteName(song.tune[hover.t])}, ${stepName(hover.s)}`; $("tip").style.left = clampN(e.clientX - r.left + 14, 0, W - 120) + "px"; $("tip").style.top = Math.max(0, e.clientY - r.top - 36) + "px"; }
 });
 cyl.addEventListener("pointerleave", () => { hover = null; $("tip").hidden = true; });
 cyl.addEventListener("click", (e) => { if (lidAt >= 0) return openLid(); const h = song && under(e); if (!h) return; Engine.start(); if (h.comb) return pluck(h.t); togglePin(h.s, h.t); });
 cyl.addEventListener("wheel", (e) => { if (!st || st[2] || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return; if (!e.altKey && !e.shiftKey) return; e.preventDefault(); turned += e.deltaY; const d = Math.trunc(turned / 40); if (d) { turned -= d * 40; Engine.start(); Engine.send({ t: "enc", e: 0, d }); } }, { passive: false });
 const pluck = (t) => { tooth = t; showSong(); sx(10, t, 100); };
-function togglePin(s, t, on = !(song.pins[s] >>> t & 1)) { cur = { s, t }; tooth = t; sx(9, s, t, on ? 1 : 0); if (on) sx(10, t, 100); }
+function togglePin(s, t, on = !(song.pins[s] >>> t & 1)) { cur = { s, t }; tooth = t; if (s < 128) sx(9, s, t, on ? 1 : 0); else sx(14, s & 127, s >> 7, t, on ? 1 : 0); if (on) sx(10, t, 100); }
 
 /* ---------------------------------------------------------------- the grid --- */
 const grid = $("grid"), G = grid.getContext("2d"), LAB = 46, TOP = 22;
@@ -327,8 +330,9 @@ function drawGrid() {
   if (!song) return;
   G.clearRect(0, 0, gw, gh); G.font = '400 11px "DM Mono", monospace'; G.textBaseline = "middle";
   const y = (t) => TOP + (TEETH - 1 - t) * rh;
+  const o = turnV * song.len;            /* the first step of the turn on show */
   for (let s = 0; s < song.len; s++) {
-    if (sel && s >= sel[0] && s <= sel[1]) { G.fillStyle = "#bff0ea"; G.fillRect(LAB + s * cw, TOP, cw + .5, rh * TEETH); }
+    if (sel && o + s >= sel[0] && o + s <= sel[1]) { G.fillStyle = "#bff0ea"; G.fillRect(LAB + s * cw, TOP, cw + .5, rh * TEETH); }
     else if (Math.floor(s / song.spb) % 2) { G.fillStyle = "#eceae5"; G.fillRect(LAB + s * cw, TOP, cw + .5, rh * TEETH); }
     if (s % song.spb === 0 && (song.spb * cw > 26 || s % (song.spb * 4) === 0)) { G.fillStyle = "#5d5b57"; G.textAlign = "left"; G.fillText(s / song.spb + 1, LAB + s * cw + 2, TOP / 2); }
   }
@@ -337,16 +341,16 @@ function drawGrid() {
     G.fillStyle = on ? "#e2dfd9" : "#1d1e20"; G.textAlign = "right"; G.fillText(noteName(song.tune[t]), LAB - 10, y(t) + rh / 2);
     G.fillStyle = "#dddad4"; G.fillRect(LAB, y(t) + rh - 1, gw, 1);
   }
-  const px = st ? st[0] : 0; G.fillStyle = "rgb(70 211 197/.35)"; G.fillRect(LAB + px * cw, TOP, cw, rh * TEETH);
-  song.pins.forEach((w, s) => { for (let t = 0; t < TEETH; t++) if (w >>> t & 1) { G.fillStyle = s === px && st[2] ? "#0f8f84" : "#b57714"; G.beginPath(); G.roundRect(LAB + s * cw + 1.5, y(t) + 1.5, cw - 3, rh - 4, 4); G.fill(); } });
-  if (document.activeElement === grid) { G.strokeStyle = "#0f8f84"; G.lineWidth = 2; G.strokeRect(LAB + cur.s * cw + 1, y(cur.t) + 1, cw - 2, rh - 3); }
+  const px = (st ? st[0] : 0) - o; G.fillStyle = "rgb(70 211 197/.35)"; if (px >= 0 && px < song.len) G.fillRect(LAB + px * cw, TOP, cw, rh * TEETH);
+  song.pins.slice(o, o + song.len).forEach((w, s) => { for (let t = 0; t < TEETH; t++) if (w >>> t & 1) { G.fillStyle = s === px && st[2] ? "#0f8f84" : "#b57714"; G.beginPath(); G.roundRect(LAB + s * cw + 1.5, y(t) + 1.5, cw - 3, rh - 4, 4); G.fill(); } });
+  if (document.activeElement === grid && cur.s >= o && cur.s < o + song.len) { G.strokeStyle = "#0f8f84"; G.lineWidth = 2; G.strokeRect(LAB + (cur.s - o) * cw + 1, y(cur.t) + 1, cw - 2, rh - 3); }
 }
-const cellAt = (e) => { const r = grid.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return { s: Math.floor((x - LAB) / cw), t: TEETH - 1 - Math.floor((y - TOP) / rh), label: x < LAB }; };
+const cellAt = (e) => { const r = grid.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const c = Math.floor((x - LAB) / cw); return { s: c < 0 || c >= song.len ? -1 : turnV * song.len + c, col: c, t: TEETH - 1 - Math.floor((y - TOP) / rh), label: x < LAB }; };
 grid.addEventListener("pointerdown", (e) => {
   const c = cellAt(e); Engine.start();
-  if (c.t < 0 || c.t >= TEETH) { if (c.t < TEETH || c.label || c.s >= song.len) return; }
+  if (c.t < 0 || c.t >= TEETH) { if (c.t < TEETH || c.label || c.s < 0) return; }
   if (c.label) return pluck(c.t);
-  if (c.s < 0 || c.s >= song.len) return;
+  if (c.s < 0) return;
   if (selecting || e.shiftKey || c.t >= TEETH) { const a = e.shiftKey && sel ? sel[0] : c.s; painting = { a, sel: true }; sel = [Math.min(a, c.s), Math.max(a, c.s)]; cur.s = c.s; }
   else { if (e.pointerType === "touch") { painting = { touch: c, x: e.clientX, y: e.clientY }; return; } painting = { on: !(song.pins[c.s] >>> c.t & 1), done: new Set([c.s * 32 + c.t]) }; togglePin(c.s, c.t, painting.on); }
   try { grid.setPointerCapture(e.pointerId); } catch { /* gone already */ }
@@ -354,9 +358,9 @@ grid.addEventListener("pointerdown", (e) => {
 });
 grid.addEventListener("pointermove", (e) => {
   if (!painting || painting.touch) return;
-  const c = cellAt(e), s = clampN(c.s, 0, song.len - 1);
+  const c = cellAt(e), s = turnV * song.len + clampN(c.col, 0, song.len - 1);
   if (painting.sel) { sel = [Math.min(painting.a, s), Math.max(painting.a, s)]; drawGrid(); return; }
-  const k = c.s * 32 + c.t; if (c.label || c.t < 0 || c.t >= TEETH || c.s < 0 || c.s >= song.len || painting.done.has(k)) return;
+  const k = c.s * 32 + c.t; if (c.label || c.t < 0 || c.t >= TEETH || c.s < 0 || painting.done.has(k)) return;
   painting.done.add(k); togglePin(c.s, c.t, painting.on);
 });
 grid.addEventListener("pointerup", (e) => { const p = painting; painting = null; if (p?.touch && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 10) togglePin(p.touch.s, p.touch.t); });
@@ -366,19 +370,20 @@ grid.addEventListener("keydown", (e) => {
   const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
   if (mv) {
     e.preventDefault();
-    const a = cur.s; cur = { s: clampN(cur.s + mv[0], 0, song.len - 1), t: clampN(cur.t + mv[1], 0, TEETH - 1) }; tooth = cur.t;
+    const a = cur.s; cur = { s: clampN(cur.s + mv[0], 0, song.pins.length - 1), t: clampN(cur.t + mv[1], 0, TEETH - 1) }; tooth = cur.t;
     if (e.shiftKey && mv[0]) { painting = null; const o = sel ? (sel[0] === a ? sel[1] : sel[0]) : a; sel = [Math.min(o, cur.s), Math.max(o, cur.s)]; }
-    showSong(); drawGrid(); $("hint").textContent = `${noteName(song.tune[cur.t])}, step ${cur.s + 1}: ${song.pins[cur.s] >>> cur.t & 1 ? "pinned" : "empty"}`;
-    const x = LAB + cur.s * cw; if (x < $("gw").scrollLeft + LAB || x > $("gw").scrollLeft + $("gw").clientWidth - 2 * cw) $("gw").scrollLeft = x - $("gw").clientWidth / 2;
+    showSong(); view(Math.floor(cur.s / song.len)); $("hint").textContent = `${noteName(song.tune[cur.t])}, ${stepName(cur.s)}: ${song.pins[cur.s] >>> cur.t & 1 ? "pinned" : "empty"}`;
+    const x = LAB + cur.s % song.len * cw; if (x < $("gw").scrollLeft + LAB || x > $("gw").scrollLeft + $("gw").clientWidth - 2 * cw) $("gw").scrollLeft = x - $("gw").clientWidth / 2;
   } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); Engine.start(); togglePin(cur.s, cur.t); }
   else if (e.key === "Escape") { sel = null; drawGrid(); }
   else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); $("clear").click(); }
 });
-const span = () => sel || [cur.s, cur.s], say = (t) => { $("hint").textContent = t; }, stepsW = (n) => `${n} step${n === 1 ? "" : "s"}`;
+/* where the last click was, if that is on show: else the start of the turn that is */
+const span = () => { if (!sel && Math.floor(cur.s / song.len) !== turnV) cur.s = turnV * song.len; return sel || [cur.s, cur.s]; }, say = (t) => { $("hint").textContent = t; }, stepsW = (n) => `${n} step${n === 1 ? "" : "s"}`;
 $("tsel").onclick = () => { selecting = !selecting; $("tsel").setAttribute("aria-pressed", selecting); $("tsel").classList.toggle("on", selecting); say(selecting ? "Drag across the grid to select a phrase." : "Click to pin again."); if (!selecting) { sel = null; drawGrid(); } };
-$("copy").onclick = () => { const [a, b] = span(); clip = song.pins.slice(a, b + 1).map((w) => notesOf(w, song.tune)); say(`Copied ${stepsW(clip.length)}. Click where it should start, then Paste.`); if (selecting) { selecting = false; $("tsel").classList.remove("on"); $("tsel").setAttribute("aria-pressed", false); } sel = null; cur.s = b + 1 < song.len ? b + 1 : 0; drawGrid(); };
+$("copy").onclick = () => { const [a, b] = span(); clip = song.pins.slice(a, b + 1).map((w) => notesOf(w, song.tune)); say(`Copied ${stepsW(clip.length)}. Click where it should start, then Paste.`); if (selecting) { selecting = false; $("tsel").classList.remove("on"); $("tsel").setAttribute("aria-pressed", false); } sel = null; cur.s = b + 1 < song.pins.length ? b + 1 : 0; drawGrid(); };
 $("cut").onclick = () => { const [a, b] = span(); $("copy").onclick(); cur.s = a; edit((s) => { for (let i = a; i <= b; i++) s.pins[i] = 0; }); say(`Cut ${stepsW(clip.length)}.`); };
-$("paste").onclick = () => { if (!clip) return say("Nothing copied yet. Select a phrase first."); const a = sel ? sel[0] : cur.s, n = Math.min(clip.length, song.len - a); sel = null; edit((s) => { for (let i = 0; i < n; i++) s.pins[a + i] = 0; for (let i = 0; i < n; i++) for (const m of clip[i]) { const t = toothFor(s, m); if (t >= 0) s.pins[a + i] = (s.pins[a + i] | 1 << t) >>> 0; } }); cur.s = (a + n) % song.len; say(`Pasted ${stepsW(n)} at step ${a + 1}${n < clip.length ? "; the rest ran past the end" : ""}.`); };
+$("paste").onclick = () => { if (!clip) return say("Nothing copied yet. Select a phrase first."); const a = span()[0], n = Math.min(clip.length, song.pins.length - a); sel = null; edit((s) => { for (let i = 0; i < n; i++) s.pins[a + i] = 0; for (let i = 0; i < n; i++) for (const m of clip[i]) { const t = toothFor(s, m); if (t >= 0) s.pins[a + i] = (s.pins[a + i] | 1 << t) >>> 0; } }); cur.s = (a + n) % song.pins.length; say(`Pasted ${stepsW(n)} at ${stepName(a)}${n < clip.length ? "; the rest ran past the end" : ""}.`); };
 $("clear").onclick = () => { const [a, b] = span(); edit((s) => { for (let i = a; i <= b; i++) s.pins[i] = 0; }); say(`Cleared ${stepsW(b - a + 1)}.`); };
 $("undo").onclick = () => travel(undoS, redoS); $("redo").onclick = () => travel(redoS, undoS);
 $("spb").append(...[1, 2, 3, 4, 6, 8, 12].map((n) => el("option", { value: n }, String(n)))); $("spb").onchange = (e) => edit((s) => { s.spb = +e.target.value; });
@@ -454,22 +459,34 @@ function showPar() { if (!$("room").matches(":active")) $("room").value = par[2]
 $("play").onclick = async () => { const on = !(st && st[2]); await Engine.start(); sx(7, on ? 1 : 0); };
 $("rew").onclick = () => { const on = st[2]; if (on) sx(7, 0); Engine.send({ t: "rew" }); if (on) sx(7, 1); };
 $("bpm").oninput = (e) => edit((s) => { s.bpm = +e.target.value; });
-$("len").oninput = (e) => { const n = +e.target.value; edit((s) => { while (s.pins.length < n) s.pins.push((tail[s.pins.length] || []).reduce((w, m) => { const t = s.tune.indexOf(m); return t < 0 ? w : (w | 1 << t) >>> 0; }, 0)); s.pins.forEach((w, i) => { if (w || i < s.len) tail[i] = notesOf(w, s.tune); }); s.pins.length = n; s.len = n; }); };
+$("len").oninput = (e) => { const len = +e.target.value; edit((s) => { const n = len * s.turns; while (s.pins.length < n) s.pins.push((tail[s.pins.length] || []).reduce((w, m) => { const t = s.tune.indexOf(m); return t < 0 ? w : (w | 1 << t) >>> 0; }, 0)); s.pins.forEach((w, i) => { tail[i] = notesOf(w, s.tune); }); s.pins.length = n; s.len = len; }); };
 const tail = [];                          /* a shorter cylinder keeps what fell off, for growing back */
 function setVol(v) { $("vol").value = v; $("volv").textContent = v + "%"; pointers.master.style.transform = `rotate(${v * 2.7 - 135}deg)`; Engine.setVolume(v / 100); store.set("vol", v); }
 $("vol").oninput = (e) => setVol(+e.target.value);
 TEXTURE.forEach(([n, d], i) => $("tex").append(el("button", { type: "button", onclick: () => edit((s) => { s.tex = i; }) }, n, el("small", {}, d))));
+/* ---------------------------------------------------------------- turns --- */
+const stepName = (s) => song.turns > 1 ? `turn ${Math.floor(s / song.len) + 1}, step ${s % song.len + 1}` : `step ${s + 1}`;
+function view(t) { t = clampN(t, 0, song.turns - 1); if (t !== turnV) { turnV = t; showTurns(); } drawGrid(); }
+function showTurns() {
+  const n = song.turns; $("tabs").replaceChildren(...Array.from({ length: n }, (_, i) => el("button", { type: "button", ariaPressed: String(i === turnV), ariaLabel: `Turn ${i + 1} of ${n}`, onclick: () => { follow = !(st && st[2]); sel = null; cur.s = i * song.len; view(i); $("tabs").children[i].focus(); } }, String(i + 1))));
+  $("tabs").hidden = $("tdel").hidden = n < 2; $("tadd").disabled = $("tdup").disabled = n >= MAX_TURNS;
+}
+const turnsTo = (fn, to, what) => { sel = null; tail.length = 0; edit((s) => { fn(s); s.turns = s.pins.length / s.len; }); turnV = Math.max(0, to); cur.s = turnV * song.len; follow = !(st && st[2]); say(what); };
+$("tadd").onclick = () => turnsTo((s) => s.pins.push(...Array(s.len).fill(0)), song.turns, `Turn ${song.turns + 1} is empty, ready to pin.`);
+$("tdup").onclick = () => { const a = turnV * song.len; turnsTo((s) => s.pins.splice(a + s.len, 0, ...s.pins.slice(a, a + s.len)), turnV + 1, `Turn ${turnV + 2} is a copy of turn ${turnV + 1}.`); };
+$("tdel").onclick = () => { const a = turnV * song.len; turnsTo((s) => s.pins.splice(a, s.len), turnV - 1, `Turn ${turnV + 1} is gone. Undo brings it back.`); };
+
 $("name").onchange = (e) => { const v = e.target.value.replace(/\s+/g, " ").trim(); if (v && v !== title()) edit((s) => { s.name = v; }); };
 $("name").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } };
 $("name").oninput = fitName;
-const userSong = (i) => { if (!users || !users[i * SONG_BYTES + 40]) return null; let s = ""; for (let k = 0; k < NAME && users[i * SONG_BYTES + k]; k++) s += String.fromCharCode(users[i * SONG_BYTES + k]); return { name: s, len: users[i * SONG_BYTES + 40] }; };
+const userSong = (i) => { if (!users || !users[i * SONG_BYTES + 40]) return null; let s = ""; for (let k = 0; k < NAME && users[i * SONG_BYTES + k]; k++) s += String.fromCharCode(users[i * SONG_BYTES + k]); return { name: s, len: users[i * SONG_BYTES + 40], turns: users[i * SONG_BYTES + 43] || 1 }; };
 let armed = -1;
 function load(slot) { if (st[4] && armed !== slot) { armed = slot; say("“" + title() + "” is not saved. Choose the tune again to leave it."); lists(); setTimeout(() => { if (armed === slot) { armed = -1; lists(); } }, 5000); return; } armed = -1; tail.length = 0; sx(8, slot); }
 function lists() {
   if (!st) return;
   const row = (slot, name, note) => el("li", {}, el("button", { type: "button", onclick: () => load(slot), ariaCurrent: String(st[3] === slot) }, name, el("span", {}, armed === slot ? "not saved: choose again to leave" : note)));
   $("presets").replaceChildren(...PRESETS.map((p, i) => row(i, p.title, `${p.by}, ${p.year}`)));
-  const y = []; for (let i = 0; i < NUSER; i++) { const s = userSong(i); if (s) y.push(row(NP + i, s.name, stepsW(s.len))); }
+  const y = []; for (let i = 0; i < NUSER; i++) { const s = userSong(i); if (s) y.push(row(NP + i, s.name, s.turns > 1 ? `${s.turns} turns of ${s.len}` : stepsW(s.len))); }
   $("yours").replaceChildren(...y); $("yours").hidden = !y.length; $("noyours").hidden = !!y.length;
   $("save").textContent = st[4] ? "Save *" : "Save";
 }
@@ -487,11 +504,13 @@ async function saveFile(name, data, type) {
 const fname = () => title().replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Tune";
 $("xmid").onclick = () => saveFile(fname() + ".mid", midiFile({ ...song, name: title() }), "audio/midi");
 $("xbox").onclick = () => saveFile(fname() + ".musicbox.json", JSON.stringify({ format: "music-box-tune", version: 1, ...song, tune: song.tune, pins: song.pins }), "application/json");
-$("xwav").onclick = async () => { const b = $("xwav"); b.disabled = true; try { const w = await renderSong(await Engine.spare(), frameNow, par, +$("turns").value, (p) => { $("exsay").textContent = `Playing it through: ${Math.round(p * 100)}%`; }); await saveFile(fname() + ".wav", w, "audio/wav"); } catch (e) { $("exsay").textContent = "The sound could not be made: " + e.message; } b.disabled = false; };
+/* as often as was asked, up to ten minutes of sound */
+const times = () => { const want = +$("turns").value, sec = song.pins.length * 60 / (song.bpm * song.spb); return Math.max(1, Math.min(want, Math.floor(600 / sec))); };
+$("xwav").onclick = async () => { const b = $("xwav"); b.disabled = true; try { const w = await renderSong(await Engine.spare(), frameNow, par, times(), (p) => { $("exsay").textContent = `Playing it through: ${Math.round(p * 100)}%`; }); const n = times(), less = n < +$("turns").value; await saveFile(fname() + ".wav", w, "audio/wav"); if (less) $("exsay").textContent += ` It plays ${n === 1 ? "once" : n + " times"} through: ten minutes is the most.`; } catch (e) { $("exsay").textContent = "The sound could not be made: " + e.message; } b.disabled = false; };
 $("fbox").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try { const s = JSON.parse(await f.text()); if (s.format !== "music-box-tune" || !Array.isArray(s.tune) || s.tune.length !== TEETH || !Array.isArray(s.pins) || !(s.len >= MIN_LEN && s.len <= MAX_LEN)) throw 0;
-    adopt({ name: String(s.name || "Tune"), len: s.len | 0, spb: clampN(s.spb | 0, 1, 12), tex: clampN(s.tex | 0, 0, 4), bpm: clampN(s.bpm | 0, 20, 300), tune: s.tune.map((n) => clampN(n | 0, LO, HI)), pins: s.pins.slice(0, s.len).map((w) => (w & 0x7FFFFFF) >>> 0) }); $("exsay").textContent = `Opened ${f.name}. Press Save to keep it.`;
+    adopt({ name: String(s.name || "Tune"), len: s.len | 0, turns: clampN(s.turns | 0, 1, MAX_TURNS), spb: clampN(s.spb | 0, 1, 12), tex: clampN(s.tex | 0, 0, 4), bpm: clampN(s.bpm | 0, 20, 300), tune: s.tune.map((n) => clampN(n | 0, LO, HI)), pins: s.pins.slice(0, (s.len | 0) * clampN(s.turns | 0, 1, MAX_TURNS)).map((w) => (w & 0x7FFFFFF) >>> 0) }); $("exsay").textContent = `Opened ${f.name}. Press Save to keep it.`;
   } catch { $("exsay").textContent = "That is not a Music Box tune file."; }
 };
 /* a tune from outside goes to a new place of yours, never over the one on the machine */
@@ -513,24 +532,28 @@ function plan(fresh) {
   const notes = mid.tracks.flatMap((t, i) => $("mt" + i).checked ? t.notes : []);
   if (!notes.length) { planned = null; $("msum").textContent = "Choose at least one track."; $("mgo").disabled = $("mhear").disabled = true; return; }
   const last = Math.max(...notes.map((n) => n.t)), first = Math.min(...notes.map((n) => n.t));
-  if (fresh) { $("mspb").value = bestGrid(notes); $("mfrom").value = Math.floor(first / mid.beats) + 1; $("mlen").value = clampN(Math.ceil((last - Math.floor(first / mid.beats) * mid.beats + .01) / mid.beats) * mid.beats * +$("mspb").value, MIN_LEN, MAX_LEN); }
+  if (fresh === true) { $("mspb").value = bestGrid(notes); $("mfrom").value = Math.floor(first / mid.beats) + 1; }
   $("mfrom").max = Math.floor(last / mid.beats) + 1;
-  const spb = +$("mspb").value, len = clampN($("mlen").value | 0, MIN_LEN, MAX_LEN), from = (Math.max(1, $("mfrom").value | 0) - 1) * mid.beats, sh = $("mshift").value;
-  planned = arrange(notes, { from, spb, len, bpm: mid.bpm, name: $("mname").value || "Tune", tex: song.tex, shift: sh === "" ? null : +sh });
-  const beats = len / spb, a = planned;
-  $("msum").textContent = a.total ? `${a.kept} of ${a.total} notes fit in ${+(beats / mid.beats).toFixed(1)} bars${a.shift ? `, ${Math.abs(a.shift)} semitones ${a.shift > 0 ? "up" : "down"}` : ""}${a.moved ? `, ${a.moved} moved by an octave` : ""}.${last - from > beats ? ` The file goes on for another ${Math.ceil((last - from - beats) / mid.beats)} bars.` : ""}` : "There are no notes in this stretch. Start at another bar.";
+  const spb = +$("mspb").value, from = (Math.max(1, $("mfrom").value | 0) - 1) * mid.beats, need = Math.max(1, Math.ceil(Math.ceil((last - from + .01) / mid.beats) * mid.beats * spb));
+  /* the whole of it, in as many turns as that takes; steps a turn chosen by hand stay, and the turns follow */
+  if (fresh === true || fresh === "mspb" || fresh === "mfrom") { const w = windings(need, mid.beats * spb); $("mlen").value = w.len; $("mturns").value = w.turns; }
+  else if (fresh === "mlen") $("mturns").value = clampN(Math.ceil(need / clampN($("mlen").value | 0, MIN_LEN, MAX_LEN)), 1, MAX_TURNS);
+  const len = clampN($("mlen").value | 0, MIN_LEN, MAX_LEN), turns = clampN($("mturns").value | 0, 1, MAX_TURNS), sh = $("mshift").value;
+  planned = arrange(notes, { from, spb, len, turns, bpm: mid.bpm, name: $("mname").value || "Tune", tex: song.tex, shift: sh === "" ? null : +sh });
+  const beats = len * turns / spb, a = planned;
+  $("msum").textContent = a.total ? `${a.kept} of ${a.total} notes fit in ${+(beats / mid.beats).toFixed(1)} bars${turns > 1 ? `, on ${turns} turns` : ""}${a.shift ? `, ${Math.abs(a.shift)} semitones ${a.shift > 0 ? "up" : "down"}` : ""}${a.moved ? `, ${a.moved} moved by an octave` : ""}.${last - from > beats ? ` The file goes on for another ${Math.ceil((last - from - beats) / mid.beats)} bars${turns < MAX_TURNS ? "; add turns to fit more" : spb > 1 ? "; fewer steps a beat would fit more" : ""}.` : ""}` : "There are no notes in this stretch. Start at another bar.";
   $("mgo").disabled = $("mhear").disabled = !a.kept;
 }
-for (const id of ["mfrom", "mlen", "mspb", "mshift", "mname"]) $(id).addEventListener("input", () => plan(false));
+for (const id of ["mfrom", "mlen", "mturns", "mspb", "mshift", "mname"]) $(id).addEventListener("input", () => plan(id));
 let hearing = null;
 async function hush() { if (hearing) { hearing.stop(); hearing = null; } $("mhear").textContent = "Listen"; }
 $("mhear").onclick = async () => { if (hearing) return hush(); $("mhear").textContent = "Stop"; await Engine.start(); sx(7, 0); const w = await renderSong(await Engine.spare(), writeSong(planned.song), par, 1, () => {}); if (!$("mdlg").open || $("mhear").textContent !== "Stop") return; const b = await Engine.ctx.decodeAudioData(w.buffer); hearing = Engine.ctx.createBufferSource(); hearing.buffer = b; hearing.connect(Engine.gain); hearing.onended = hush; hearing.start(); };
 $("mdlg").addEventListener("close", hush); $("mno").onclick = () => $("mdlg").close();
-$("mgo").onclick = () => { adopt(planned.song); $("mdlg").close(); $("exsay").textContent = "Pinned. Press Save to keep it."; scrollTo({ top: 0, behavior: "smooth" }); Engine.start(); };
+$("mgo").onclick = () => { adopt(planned.song); $("mdlg").close(); $("exsay").textContent = "Pinned. Press Save to keep it."; offer(planned.song); scrollTo({ top: 0, behavior: "smooth" }); Engine.start(); };
 
 /* ---------------------------------------------------------------- MIDI ports, and a real FM-1 --- */
 let access = null, unit = null, waiting = null;
-const lk = (t) => { $("lksay").textContent = t; };
+const lk = (t) => { $("lksay").textContent = $("sosay").textContent = t; };
 const midiWhy = () => !navigator.requestMIDIAccess ? "This browser has no MIDI. Use Chrome or Edge on a computer." : "The browser refused MIDI here. Open the downloaded copy of this page in Chrome or Edge, and allow MIDI when it asks.";
 const openMidi = () => access ? Promise.resolve(access) : navigator.requestMIDIAccess({ sysex: true }).then((a) => (access = a));
 function wire() {
@@ -542,9 +565,17 @@ function wire() {
   };
 }
 function fromUnit(p, input) {
-  if (p[3] === 5) { const out = [...access.outputs.values()].find((o) => o.name === input.name) || null; if (out) { unit = { in: input, out }; $("lkput").disabled = $("lkget").disabled = false; lk(`Connected to Music Box ${String.fromCharCode(p[7])}.${String.fromCharCode(p[8])}.${String.fromCharCode(p[9])} on ${input.name}.`); } }
-  else if (p[3] === 2) { const s = readSong(p); if (s) { adopt(s); lk(`Fetched “${s.name}”. Press Save to keep it here.`); } }
-  else if (p[3] === 3) { clearTimeout(waiting); lk(p[5] === 0 ? "Sent. It is on the FM-1’s cylinder now; press SAVE there to keep it." : "The FM-1 did not take it. Try again."); }
+  if (p[3] === 5) { const out = [...access.outputs.values()].find((o) => o.name === input.name) || null; if (out) { unit = { in: input, out, v: p[7] - 48 }; $("lkput").disabled = $("lkget").disabled = false; lk(`Connected to Music Box ${String.fromCharCode(p[7])}.${String.fromCharCode(p[8])}.${String.fromCharCode(p[9])} on ${input.name}.`); } }
+  else if (p[3] === 2) { const s = readSong(p); if (s) { clearTimeout(waiting); adopt(s); lk(`Fetched “${s.name}”. Press Save to keep it here.`); } }
+  else if (p[3] === 11) {                 /* a long tune comes in parts, each one asked for */
+    const k = p[4], n = p[5]; if (!k) coming = []; if (!coming || k !== coming.length) return; coming.push(...[p.slice(6)]);
+    if (k + 1 < n) { lk(`Fetching: ${k + 1} of ${n}…`); late(); toUnit(13, 0x7F, k + 1); }
+    else { const f = Uint8Array.from(coming.flatMap((x) => [...x])); coming = null; clearTimeout(waiting); if (f[3] === 2) fromUnit(f, input); }
+  } else if (p[3] === 12 && going) {      /* and goes in parts, each one after the last was taken */
+    if (p[5] || p[4] !== going.k) { going = null; clearTimeout(waiting); return lk("Part of the tune was lost on the way. Try again."); }
+    going.k++; part();
+  }
+  else if (p[3] === 3) { clearTimeout(waiting); going = null; lk(p[5] === 0 ? "Sent. It is on the FM-1’s cylinder now; press SAVE there to keep it." : "The FM-1 did not take it. Try again."); }
 }
 $("lk").onclick = async () => {
   try { await openMidi(); } catch { return lk(midiWhy()); }
@@ -552,8 +583,21 @@ $("lk").onclick = async () => {
   for (const o of access.outputs.values()) try { o.send([0xF0, ...HEAD, 4, 0xF7]); } catch { /* a port that takes no SysEx */ }
   lk("Looking for an FM-1…"); setTimeout(() => { if (!unit) { const n = [...access.inputs.values()].map((i) => i.name); lk(n.length ? `No FM-1 running Music Box answered. These play the box: ${n.join(", ")}.` : "No MIDI devices are connected."); } }, 1200);
 };
-$("lkput").onclick = () => { lk("Sending…"); clearTimeout(waiting); waiting = setTimeout(() => lk("The FM-1 did not answer. Check the cable and press Connect MIDI again."), 2500); unit.out.send([0xF0, ...writeSong(song), 0xF7]); };
-$("lkget").onclick = () => unit.out.send([0xF0, ...HEAD, 1, 0x7F, 0xF7]);
+const PART = 480; let going = null, coming = null;     /* an FM-1 takes 640 bytes at once: a longer tune is sent, and fetched, in parts */
+const toUnit = (...b) => unit.out.send([0xF0, ...HEAD, ...b, 0xF7]);
+const late = () => { clearTimeout(waiting); waiting = setTimeout(() => { going = coming = null; lk("The FM-1 did not answer. Check the cable and press Connect MIDI again."); }, 2500); };
+function part() { const { f, k } = going, n = Math.ceil(f.length / PART); lk(`Sending: ${k + 1} of ${n}…`); late(); toUnit(11, k, n, ...f.subarray(k * PART, (k + 1) * PART)); }
+function putUnit() {
+  if (song.turns > 1 && unit.v < 3) return lk(`This tune has ${song.turns} turns. The FM-1 needs Music Box 3.0 or later for that: install it below, then send again.`);
+  if (song.turns > 1) { going = { f: writeSong(song), k: 0 }; return part(); }
+  lk("Sending…"); late(); unit.out.send([0xF0, ...writeSong(song), 0xF7]);
+}
+$("lkput").onclick = putUnit;
+$("lkget").onclick = () => { lk("Fetching…"); late(); coming = null; if (unit.v >= 3) toUnit(13, 0x7F, 0); else toUnit(1, 0x7F); };
+/* just imported: straight on to the FM-1, looking for it first */
+function offer(s) { $("sowhat").textContent = `“${s.name}” is on the cylinder.`; $("sosay").textContent = ""; $("sendon").hidden = false; }
+$("sono").onclick = () => { $("sendon").hidden = true; };
+$("sogo").onclick = async () => { if (!unit) { await $("lk").onclick(); for (let i = 0; i < 13 && access && !unit; i++) await new Promise((r) => setTimeout(r, 100)); } if (unit) putUnit(); };
 function midiOut(md) { if (!access || writing) return; for (const o of access.outputs.values()) if (!unit || o !== unit.out) for (let i = 0; i < md.length; i += 3) try { o.send(md.subarray(i, i + 3)); } catch { /* unplugged */ } }
 
 /* ---------------------------------------------------------------- the installer --- */
@@ -607,13 +651,13 @@ $("fwgo").onclick = async () => {
 const fit = () => { const r = cyl.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cyl.width = Math.round(W * d); cyl.height = Math.round(H * d); C.setTransform(d, 0, 0, d, 0, 0); if (wood.width !== Math.round(W) || wood.height !== Math.round(H)) grow(); if (song) { sizeGrid(); drawGrid(); } };
 const ro = new ResizeObserver(fit); ro.observe(cyl); ro.observe($("gw"));
 let fc = 0, lastStep = -1;
-function tick(ms) { requestAnimationFrame(tick); Engine.frame(ms, ++fc % 2 === 0); drawCyl(); if (st && st[0] !== lastStep) { lastStep = st[0]; drawGrid(); if (st[2] && $("gw").scrollWidth > $("gw").clientWidth + 4 && !painting) { const x = LAB + st[0] * cw, g = $("gw"); if (x < g.scrollLeft + LAB || x > g.scrollLeft + g.clientWidth - cw * 3) g.scrollLeft = x - LAB - 8; } } }
+function tick(ms) { requestAnimationFrame(tick); Engine.frame(ms, ++fc % 2 === 0); drawCyl(); if (st && st[0] !== lastStep) { lastStep = st[0]; const t = song ? Math.floor(st[0] / song.len) : 0; if (st[2] && follow && !painting && !selecting && t !== turnV && t < song.turns) { turnV = t; showTurns(); } drawGrid(); if (st[2] && $("gw").scrollWidth > $("gw").clientWidth + 4 && !painting) { const x = LAB + st[0] % song.len * cw, g = $("gw"); if (Math.floor(st[0] / song.len) === turnV) if (x < g.scrollLeft + LAB || x > g.scrollLeft + g.clientWidth - cw * 3) g.scrollLeft = x - LAB - 8; } } }
 Engine.on = onState;
 (async () => {
   await Engine.load(unb64($("wasm").textContent.trim()));
   if (lidAt < 0) Engine.send({ t: "open" });
   const t = store.get("tunes"), p = store.get("par"), d = store.get("draft"), v = store.get("vol");
-  if (t) try { let u = unb64(t); if (u.length === NUSER * 572) { const w = new Uint8Array(NUSER * SONG_BYTES); for (let i = 0; i < NUSER; i++) { w.set(u.subarray(i * 572, i * 572 + 24), i * SONG_BYTES); w.set(u.subarray(i * 572 + 24, i * 572 + 572), i * SONG_BYTES + 40); } u = w; } Engine.send({ t: "users", d: users = u }); } catch { /* damaged: none */ }
+  if (t) try { let u = unb64(t); const was = u.length / NUSER; if (was === 572 || was === 588) { const w = new Uint8Array(NUSER * SONG_BYTES), nm = was - 548; for (let i = 0; i < NUSER; i++) { const o = i * was, d = i * SONG_BYTES; w.set(u.subarray(o, o + nm), d); w.set(u.subarray(o + nm, o + was), d + 40); if (w[d + 40]) w[d + 43] = 1; } u = w; } Engine.send({ t: "users", d: users = u }); } catch { /* damaged: none */ }
   if (p) try { unb64(p).forEach((x, i) => { if (i < 18 && i !== 4 && i !== 13) sx(6, i, x & 127); }); } catch { /* defaults */ }
   setVol(v ? clampN(+v || 0, 0, 100) : 80);
   if (d) try { const s = readSong(unb64(d)); if (s) { const was = store.get("slot") | 0, np = store.get("presets") | 0 || 10; sx(8, clampN(was >= np ? was - np + NP : was, 0, NP + NUSER - 1)); if (WERE[s.name] && (store.get("slot") | 0) < np) s.name = WERE[s.name]; if (b64(Engine.core.pack(-1)) !== b64(writeSong(s))) put(s); } } catch { /* the first tune */ }

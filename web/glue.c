@@ -1,4 +1,4 @@
-/* Music Box v2.2.1 - the core in a browser (and in the tests): the FM-1's panel, screen and storage, simulated */
+/* Music Box v3.0.0 - the core in a browser (and in the tests): the FM-1's panel, screen and storage, simulated */
 #include "../firmware/core/mb.h"
 #include <string.h>
 #define X __attribute__((used, visibility("default")))
@@ -8,7 +8,7 @@ static int32_t enc[MBE_N];
 static float L[1024], R[1024];
 X mb_song_t w_user[MB_NUSER];            /* the user tunes; the page keeps this block in the browser */
 static uint32_t writes, par_writes;
-static uint8_t in[1024], sx[8192], md[3072];
+static uint8_t in[MB_WIRE + 16], sx[8192], md[3072];
 static uint32_t sx_n, md_n;
 
 uint32_t mbp_ms(void) { return now; }
@@ -54,12 +54,13 @@ X uint8_t *w_md(void) { return md; }
 X uint32_t w_md_n(void) { uint32_t n = md_n; md_n = 0; return n; }
 X uint8_t *w_pack(int slot)              /* a tune as its SysEx: length (2 bytes) first */
 {
-    static uint8_t b[700];
+    static uint8_t b[MB_WIRE + 2];
     static mb_song_t t;
     uint32_t n;
     if (slot < 0) t = mb.song;
     else if (slot < MB_NUSER && w_user[slot].len) t = w_user[slot];
     else { b[0] = b[1] = 0; return b; }
+    if (!mb_song_ok(&t)) { b[0] = b[1] = 0; return b; }
     n = mb_song_pack(&t, 0x7F, b + 2);
     b[0] = (uint8_t)n; b[1] = (uint8_t)(n >> 8);
     return b;
