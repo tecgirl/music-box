@@ -1,9 +1,9 @@
-/* Music Box v3.0.1 - the portable core: tunes, sound, mechanism, arpeggiator, screen.
+/* Music Box v3.1.0 - the portable core: tunes, sound, mechanism, arpeggiator, screen.
  * No platform code here: the FM-1 (firmware/app.c) and the browser (web/glue.c) both compile these same files. */
 #pragma once
 #include <stdint.h>
 
-#define MB_VERSION "3.0.1"
+#define MB_VERSION "3.1.0"
 #define MB_TEETH 27
 #define MB_MINLEN 20
 #define MB_MAXLEN 128                    /* steps once round the cylinder */
@@ -89,6 +89,8 @@ void mb_init(void);
 void mb_play(int on);
 void mb_song_load(int slot);
 int mb_song_save(int slot);              /* 0 = kept */
+int mb_song_delete(int slot);            /* a tune of yours; if it is the one on the machine, the cylinder is left blank. 0 = gone */
+void mb_songs_look(void);                /* the store was changed from outside: read the names again */
 int mb_song_used(int slot);
 void mb_song_name(int slot, char out[MB_NAME]);
 void mb_song_new(void);
@@ -124,6 +126,7 @@ uint32_t mbp_lock(void);
 void mbp_unlock(uint32_t f);
 int mbp_load(int slot, mb_song_t *s);    /* user slot 0..MB_NUSER-1: 0 = there */
 int mbp_save(int slot, const mb_song_t *s);
+int mbp_erase(int slot);
 void mbp_save_params(void);
 void mbp_midi(uint8_t st, uint8_t d1, uint8_t d2);
 void mbp_sysex(const uint8_t *p, uint32_t n);    /* without F0 / F7 */

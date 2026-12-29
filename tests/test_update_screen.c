@@ -1,4 +1,4 @@
-/* Music Box v3.0.1 - the update screen (firmware/loader/ldr_screen.c) on a model of the panel: what is shown in each state,
+/* Music Box v3.1.0 - the update screen (firmware/loader/ldr_screen.c) on a model of the panel: what is shown in each state,
  * when it changes, and that nothing is sent when nothing does. build.sh runs it; with a folder as argument it writes the
  * screens there. cc -I base/bsp/loader -I firmware/loader tests/test_update_screen.c */
 #include <stdint.h>

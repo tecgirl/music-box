@@ -1,4 +1,4 @@
-# Music Box v3.0.1 for the M-Vave FM-1
+# Music Box v3.1.0 for the M-Vave FM-1
 
 A cylinder music box that plays in your browser and on the FM-1 synthesizer.
 
@@ -49,6 +49,7 @@ ALGORITHM picks the texture and PRESETS picks the tune, on every page. K1 to K4 
 - **MIDI files:** open the page on a computer, press **Import a MIDI file**, then **Send to FM-1**. A long file fills as many turns as it needs. Press SAVE on the FM-1 to keep it.
 - **Record:** REC, then play along. A note that no tooth has tunes one the tune isn't using.
 - **New tune:** SEQ, then SEL. **SAVE** keeps it in one of 24 places. A save silences the sound for a moment.
+- **Delete a tune:** SEQ, choose it, then hold SEL and press OCT− twice. The built-in tunes stay. On the page, press **Delete** beside a tune under "Yours". Undo brings it back.
 - **Arpeggiator:** ARP turns it on, and off again from its own page. SEL latches the chord.
 - **Version:** on the lid as it opens, and at the top of the LFO page. The web page shows its own beside the title.
 - **Bluetooth speaker:** LFO, SEL to look, SELECT to choose, REC to connect. Expect a delay of 150 to 300 ms.

@@ -1,4 +1,4 @@
-/* Music Box v3.0.1 - the page */
+/* Music Box v3.1.0 - the page */
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const a in p) a in e ? e[a] = p[a] : e.setAttribute(a, p[a]); e.append(...k); return e; };
 const store = { get(k) { try { return localStorage.getItem("musicbox." + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("musicbox." + k, v); } catch { /* a private window */ } } };
@@ -404,7 +404,7 @@ const BTN = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "S
 let held = 0, sticky = 0, keys = 0;
 const sendBtn = () => Engine.send({ t: "btn", m: held | sticky }), sendKeys = () => Engine.send({ t: "keys", m: keys });
 BTN.forEach((n, i) => {
-  const b = el("button", { type: "button", ariaLabel: n.replace("\n", " / ") }, n), down = (e) => { if (e.button) return; Engine.start(); if (i === 1 && st && st[5] === 1) { sticky ^= 2; btnE[1].classList.toggle("held", !!sticky); } else { held |= 1 << i; } sendBtn(); };
+  const b = el("button", { type: "button", ariaLabel: n.replace("\n", " / ") }, n), down = (e) => { if (e.button) return; Engine.start(); if (i === 1 && st && (st[5] === 1 || st[5] === 6)) { sticky ^= 2; btnE[1].classList.toggle("held", !!sticky); } else { held |= 1 << i; } sendBtn(); };
   b.addEventListener("pointerdown", down);
   const up = () => { if (held >> i & 1) { setTimeout(() => { held &= ~(1 << i); sendBtn(); }, 40); } };
   b.addEventListener("pointerup", up); b.addEventListener("pointerleave", up); b.addEventListener("pointercancel", up);
@@ -481,12 +481,25 @@ $("name").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); e.ta
 $("name").oninput = fitName;
 const userSong = (i) => { if (!users || !users[i * SONG_BYTES + 40]) return null; let s = ""; for (let k = 0; k < NAME && users[i * SONG_BYTES + k]; k++) s += String.fromCharCode(users[i * SONG_BYTES + k]); return { name: s, len: users[i * SONG_BYTES + 40], turns: users[i * SONG_BYTES + 43] || 1 }; };
 let armed = -1;
+/* a tune of yours deleted, and brought back: its place in the browser's copy as it was. The machine is only touched if that tune is on it */
+let gone = null;
+function drop(i, name) {
+  const here = st[3] === NP + i; gone = { i, name, bytes: users.slice(i * SONG_BYTES, (i + 1) * SONG_BYTES), here, was: here && st[4] ? frameNow : null };
+  tail.length = 0; sx(15, i); $("undel").hidden = false; $("undelt").textContent = `Deleted “${name}”.`; $("undelgo").hidden = false; $("undelgo").focus();
+}
+$("undelgo").onclick = () => {
+  if (!gone) return; const { i, name, bytes, here, was } = gone; gone = null; $("undelgo").hidden = true;
+  if (userSong(i)) { $("undelt").textContent = `Another tune has been saved there since: “${name}” can’t come back.`; return; }
+  users = users.slice(); users.set(bytes, i * SONG_BYTES); Engine.send({ t: "users", d: users }); store.set("tunes", b64(users)); $("undelt").textContent = `“${name}” is back.`;
+  if (here && st[3] === NP + i && !st[4]) { sx(8, NP + i); if (was) Engine.send({ t: "sx", d: was }); }
+  lists();
+};
 function load(slot) { if (st[4] && armed !== slot) { armed = slot; say("“" + title() + "” is not saved. Choose the tune again to leave it."); lists(); setTimeout(() => { if (armed === slot) { armed = -1; lists(); } }, 5000); return; } armed = -1; tail.length = 0; sx(8, slot); }
 function lists() {
   if (!st) return;
   const row = (slot, name, note) => el("li", {}, el("button", { type: "button", onclick: () => load(slot), ariaCurrent: String(st[3] === slot) }, name, el("span", {}, armed === slot ? "not saved: choose again to leave" : note)));
   $("presets").replaceChildren(...PRESETS.map((p, i) => row(i, p.title, `${p.by}, ${p.year}`)));
-  const y = []; for (let i = 0; i < NUSER; i++) { const s = userSong(i); if (s) y.push(row(NP + i, s.name, s.turns > 1 ? `${s.turns} turns of ${s.len}` : stepsW(s.len))); }
+  const y = []; for (let i = 0; i < NUSER; i++) { const s = userSong(i); if (s) { const r = row(NP + i, s.name, s.turns > 1 ? `${s.turns} turns of ${s.len}` : stepsW(s.len)); r.append(el("button", { type: "button", className: "del", ariaLabel: `Delete ${s.name}`, onclick: () => drop(i, s.name) }, "Delete")); y.push(r); } }
   $("yours").replaceChildren(...y); $("yours").hidden = !y.length; $("noyours").hidden = !!y.length;
   $("save").textContent = st[4] ? "Save *" : "Save";
 }

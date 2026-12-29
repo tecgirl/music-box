@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Music Box for FM-1</title>
 <meta name="claude:search" content="A playable 27-tooth cylinder music box in the browser, and the firmware companion for the M-Vave FM-1 synthesizer. Click pins onto a spinning brass cylinder, pick one of five combs, tune every tooth, import and export MIDI, export WAV, and use the on-screen FM-1. Walnut, brass, and dark grey; a music box simulator and step sequencer.">
-<!-- Music Box v3.0.1 -->
+<!-- Music Box v3.1.0 -->
 <style>
 /*FONTS*/
 :root{color-scheme:light;--slate:#28292c;--deep:#191a1c;--edge:#5a5c61;--paper:#e9e7e2;--card:#f5f4f1;--line:#b8b6b1;--brass:#e3b04f;--enamel:#46d3c5;--ink:#1d1e20;--mute:#5d5b57}
@@ -102,13 +102,14 @@ input[type=range]{accent-color:var(--brass);width:100%;height:28px;margin:0}
 .list button{flex:1;border:0;border-radius:0;text-align:left;display:flex;gap:12px;align-items:baseline;justify-content:space-between;padding:9px 8px}
 .list button{flex-wrap:wrap;row-gap:0}.list span{flex:0 0 auto;max-width:100%;font-weight:400;color:var(--mute);font-size:13px;text-align:right}
 .list [aria-current=true]{background:var(--slate);color:var(--paper)}.list [aria-current=true] span{color:var(--line)}
+.list button.del{flex:0 0 auto;color:var(--mute);font-size:13px;align-items:center}.list button.del:hover,.list button.del:focus-visible{color:var(--ink);text-decoration:underline}#undel{margin-block:10px}
 .sheet .full{grid-column:1/-1}
 @media(max-width:760px){.sheet .in{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="sheet" aria-labelledby="hs"><div class="in">
   <div class="full"><h2 id="hs">Tune sheet</h2></div>
   <div><h3>On the machine</h3><ul class="list" id="presets"></ul></div>
-  <div><h3>Yours</h3><ul class="list" id="yours"></ul><p id="noyours">Nothing saved yet. Pin or import a tune, then press Save. There is room for 24.</p></div>
+  <div><h3>Yours</h3><ul class="list" id="yours"></ul><p id="undel" class="row" hidden><span id="undelt" role="status"></span> <button id="undelgo">Undo</button></p><p id="noyours">Nothing saved yet. Pin or import a tune, then press Save. There is room for 24.</p></div>
 </div></section>
 
 <style>

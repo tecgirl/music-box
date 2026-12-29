@@ -1,4 +1,4 @@
-/* Music Box v3.0.1 - the 240 x 240 screen and the panel */
+/* Music Box v3.1.0 - the 240 x 240 screen and the panel */
 #include "mb.h"
 #include "mb_font.h"
 #include "mb_mem.h"
@@ -30,10 +30,10 @@ static const char *const NOTE[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", 
 static const uint8_t BLACK[MB_TEETH] = {0,1,0,1,0,1,0,0,1,0,1,0,0,1,0,1,0,1,0,0,1,0,1,0,0,1,0};
 
 static struct {
-    uint32_t btn, keys, msg_until, guard_until, seen[MB_TEETH], hit[MB_TEETH];
+    uint32_t btn, keys, msg_until, guard_until, kill_until, seen[MB_TEETH], hit[MB_TEETH];
     int8_t note[MB_TEETH];               /* what each held key started: -1 a tooth, else its synth note */
     char m1[MB_NAME], m2[MB_NAME];
-    int guard, scale, list, sel_used, slide;
+    int guard, scale, list, sel_used, slide, sel_new, kill;
     uint32_t knob_until;                 /* HOME: the knobs' strip is up until then */
 } ui;
 
@@ -854,6 +854,9 @@ static void page_draw(void)
     case PG_SONGS:
         draw_songs();
         header("Tune sheet", mb.dirty ? "not saved" : "");
+        if (ui.btn >> MBB_SEL & 1u && mbp_ms() >= ui.msg_until)
+            rect(0, 0, 240, 24, DEEP), text_c(120, 5, &F_S, ui.kill == mb.slot && mbp_ms() < ui.kill_until ?
+                "Delete? OCT- again" : "let go: new   OCT-: delete", ENAMEL);
         knob_n(0, "TEMPO", mb.song.bpm);
         knob_n(1, "LENGTH", mb.song.len);
         knob_n(2, "TURNS", mb.song.turns);
@@ -912,6 +915,23 @@ static void save(void)
         mb_say("Save", "failed");
     else
         mb_say("Saved as yours", num(t, s - MB_NPRESET + 1));
+}
+
+static void delete(void)                 /* asked once, done the second time */
+{
+    uint32_t now = mbp_ms();
+    if (mb.slot < MB_NPRESET)
+        mb_say("Built in:", "it stays");
+    else if (!mb_song_used(mb.slot))
+        mb_say("Nothing here", "");
+    else if (ui.kill != mb.slot || now >= ui.kill_until) {
+        ui.kill = mb.slot;
+        ui.kill_until = now + 4000u;
+        mb_say("Delete?", "OCT- again");
+        return;
+    } else
+        mb_say(mb_song_delete(mb.slot) ? "Not deleted" : "Deleted", "");
+    ui.kill = 0;
 }
 
 static void set_scale(int k)             /* the comb laid out again from its lowest tooth */
@@ -1096,6 +1116,11 @@ static void press(int b)
         }
         return;
     }
+    if (mb.page == PG_SONGS && sel && b == MBB_OCTDN) {
+        ui.sel_used = 1;
+        delete();
+        return;
+    }
     switch (b) {
     case MBB_ARP:
         if (mb.page == PG_ARP || !mb.par[P_ARP])
@@ -1132,10 +1157,9 @@ static void press(int b)
         break;
     case MBB_SEL:
         ui.sel_used = 0;
+        ui.sel_new = mb.page == PG_SONGS;    /* a new tune, when it is let go: held, it deletes */
         if (mb.page == PG_ARP)
             mb_param(P_LATCH, !mb.par[P_LATCH]);
-        else if (mb.page == PG_SONGS)
-            mb_song_new(), mb.page = PG_EDIT, mb_say("A new tune:", "press keys");
         else if (mb.page == PG_LINK)
             mbp_speaker(0);
         break;
@@ -1219,6 +1243,8 @@ void mb_ui_input(uint32_t buttons, uint32_t keys, const int32_t enc[MBE_N])
             press((int)i);
     if (up >> MBB_SEL & 1u && mb.page == PG_EDIT && !ui.sel_used)
         mb.sel_a = mb.sel_b = -1;        /* SEL tapped: the phrase let go */
+    if (up >> MBB_SEL & 1u && mb.page == PG_SONGS && ui.sel_new && !ui.sel_used)
+        mb_song_new(), mb.page = PG_EDIT, mb_say("A new tune:", "press keys");
     for (i = 0; i < MBE_N; i++)
         if (enc[i])
             turn((int)i, enc[i]);

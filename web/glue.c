@@ -1,4 +1,4 @@
-/* Music Box v3.0.1 - the core in a browser (and in the tests): the FM-1's panel, screen and storage, simulated */
+/* Music Box v3.1.0 - the core in a browser (and in the tests): the FM-1's panel, screen and storage, simulated */
 #include "../firmware/core/mb.h"
 #include <string.h>
 #define X __attribute__((used, visibility("default")))
@@ -16,6 +16,7 @@ uint32_t mbp_lock(void) { return 0; }
 void mbp_unlock(uint32_t f) { (void)f; }
 int mbp_load(int i, mb_song_t *s) { if (!w_user[i].len) return -1; *s = w_user[i]; return 0; }
 int mbp_save(int i, const mb_song_t *s) { w_user[i] = *s; writes++; return 0; }
+int mbp_erase(int i) { memset(&w_user[i], 0, sizeof w_user[i]); writes++; return 0; }
 void mbp_save_params(void) { par_writes++; }
 void mbp_midi(uint8_t a, uint8_t b, uint8_t c) { if (md_n + 3 <= sizeof md) { md[md_n++] = a; md[md_n++] = b; md[md_n++] = c; } }
 void mbp_sysex(const uint8_t *p, uint32_t n)
@@ -33,6 +34,7 @@ X float *w_l(void) { return L; }
 X float *w_r(void) { return R; }
 X uint16_t *w_fb(void) { return mb_fb; }
 X uint8_t *w_users(void) { return (uint8_t *)w_user; }
+X void w_users_look(void) { mb_songs_look(); }
 X uint32_t w_users_size(void) { return sizeof w_user; }
 X uint8_t *w_params(void) { return mb.par; }
 X uint32_t w_writes(void) { return writes; }

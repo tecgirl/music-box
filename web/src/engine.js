@@ -1,4 +1,4 @@
-/* Music Box v3.0.1 - the core (the same C as on the FM-1) in the page.
+/* Music Box v3.1.0 - the core (the same C as on the FM-1) in the page.
    Until the first sound it runs here, silently; then its whole memory moves into an AudioWorklet and carries on there. */
 function makeCore(instance, memory) {
   const ex = instance.exports;
@@ -22,7 +22,7 @@ function makeCore(instance, memory) {
       else if (m.t === "open") ex.w_open();
       else if (m.t === "rew") ex.w_rewind();
       else if (m.t === "new") ex.w_new();
-      else if (m.t === "users") { if (m.d.length === ex.w_users_size()) u8(ex.w_users(), m.d.length).set(m.d); }
+      else if (m.t === "users") { if (m.d.length === ex.w_users_size()) { u8(ex.w_users(), m.d.length).set(m.d); ex.w_users_look(); } }
     },
     /* run the panel to time ms; what changed since the last call */
     poll(ms, draw) {

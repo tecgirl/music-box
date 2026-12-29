@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
-/* Music Box v3.0.1 - the update loader's screen: the cylinder is pinned as the firmware is written. It takes the place of
+/* Music Box v3.1.0 - the update loader's screen: the cylinder is pinned as the firmware is written. It takes the place of
  * felucca-bsp's loader/ldr_screen.c (build.sh puts it there) and keeps that file's calls, states, timing and panel setup;
  * nothing here touches the flash or the USB. "Getting ready", with a note running along the comb, until the host starts;
  * then the percentage, the brass and its pins growing with it. A host silent for 2 s mid-install: "Cable unplugged", what is

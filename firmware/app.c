@@ -1,4 +1,4 @@
-/* Music Box v3.0.1 - the FM-1 around the core: sound out, MIDI, the panel, the screen, storage, Bluetooth.
+/* Music Box v3.1.0 - the FM-1 around the core: sound out, MIDI, the panel, the screen, storage, Bluetooth.
  * Part of fm1-base's unity build (device/unity.c). SPDX-License-Identifier: MPL-2.0 */
 
 /* the panel's order is the core's: refuse to build if fm1-base ever changes it */
@@ -20,6 +20,7 @@ int mbp_load(int i, mb_song_t *s)
     return mb_song_kept(s, plat_store_load(OBJ_SONG0 + (uint32_t)i, s, sizeof *s)) ? 0 : -1;
 }
 int mbp_save(int i, const mb_song_t *s) { return plat_store_save(OBJ_SONG0 + (uint32_t)i, s, mb_song_bytes(s)); }
+int mbp_erase(int i) { return plat_store_save(OBJ_SONG0 + (uint32_t)i, "", 0); }     /* (an empty object is none: device/storage.c) */
 void mbp_save_params(void) { par_changed = plat_ms() | 1u; }
 void mbp_midi(uint8_t st, uint8_t d1, uint8_t d2)
 {

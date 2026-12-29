@@ -1,4 +1,4 @@
-/* Music Box v3.0.1 - tunes: loading, editing, saving, and the SysEx they travel in */
+/* Music Box v3.1.0 - tunes: loading, editing, saving, and the SysEx they travel in */
 #include "mb.h"
 #include "mb_mem.h"
 
@@ -173,7 +173,7 @@ int mb_song_used(int slot)
 
 void mb_song_name(int slot, char out[MB_NAME])
 {
-    if (slot == mb.slot)
+    if (slot == mb.slot && (mb.dirty || mb_song_used(slot)))
         memcpy(out, mb.song.name, MB_NAME);
     else if (slot < MB_NPRESET) {
         name_put(out, mb_preset[slot].name);
@@ -202,6 +202,27 @@ int mb_song_save(int slot)
         mb.rev++;
     }
     return r;
+}
+
+int mb_song_delete(int slot)
+{
+    if (slot < MB_NPRESET || slot >= MB_NSONG || !mb_song_used(slot))
+        return -1;
+    if (mbp_erase(slot - MB_NPRESET))
+        return -2;
+    dir[slot - MB_NPRESET].known = 0;
+    if (slot == mb.slot) {
+        mb_play(0);
+        mb_song_load(slot);
+    }
+    return 0;
+}
+
+void mb_songs_look(void)
+{
+    int i;
+    for (i = 0; i < MB_NUSER; i++)
+        dir[i].known = 0;
 }
 
 void mb_song_new(void)
@@ -353,6 +374,7 @@ void mb_init(void)
  *   05 slot dirty playing version(3 ASCII) nparam params ...
  *   06 id value              a setting               07 play 0/1       08 slot   load a tune (any slot)
  *   09 step tooth on         one pin                 0A tooth velocity   pluck
+ *   0F slot                  delete a user slot      -> 03 (0 gone, 2 not)
  *   0E lo hi tooth on        one pin, at step lo + 128 hi
  * a tune of more than one turn is longer than an FM-1 takes at once, so a cable carries its message in parts (0B and 0D):
  *   0B k n  bytes            part k of n of a message from its 7D on   -> 0C k (0 go on, 1 start again); after the last, what it says
@@ -541,6 +563,15 @@ int mb_sysex(const uint8_t *p, uint32_t n)
         if (n >= 6u)
             send_song(p[4], p[5], 1);
         break;
+    case 15: {
+        uint8_t r[6] = {0x7D, 0x4D, 0x42, 3, 0, 0};
+        if (n < 5u)
+            break;
+        r[4] = p[4];
+        r[5] = p[4] >= MB_NUSER || mb_song_delete(MB_NPRESET + p[4]) ? 2 : 0;
+        mbp_sysex(r, 6);
+        break;
+    }
     case 14:
         if (n >= 8u)
             mb_pin(p[4] | p[5] << 7, p[6], p[7]);
