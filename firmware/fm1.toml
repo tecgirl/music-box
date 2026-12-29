@@ -1,8 +1,9 @@
-# Music Box v3.0.0 - build settings for fm1-base (tools/build.py)
+# Music Box v3.0.1 - build settings for fm1-base (tools/build.py)
 name = "MUSICBOX"
 id_prefix = "FM-1_27"          # this firmware's own package identity: 27 teeth
 usb_manufacturer = "Music Box"
 usb_product = "Music Box FM-1"
+usb_serial = true              # its own serial number: else a Mac takes it for the last FM-1 firmware that was here, name and all
 include = ["core"]
 o2 = ["core/*.c"]              # the portable core
 os = ["core/mb_ui.c", "core/mb_song.c", "core/mb_presets.c"]   # off the audio path: smaller

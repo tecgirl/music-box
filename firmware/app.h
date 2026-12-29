@@ -1,4 +1,4 @@
-/* Music Box v3.0.0 - the app's half of the contract with fm1-base (SPDX-License-Identifier: MPL-2.0) */
+/* Music Box v3.0.1 - the app's half of the contract with fm1-base (SPDX-License-Identifier: MPL-2.0) */
 #pragma once
 #include <stdint.h>
 #include "plat.h"
@@ -7,6 +7,11 @@
 #define APP_NAME "MUSIC BOX"
 #ifndef APP_VERSION                      /* (a release build passes its own) */
 #define APP_VERSION MB_VERSION
+#endif
+/* mixed into the USB serial number (fm1.toml usb_serial; device/usb_serial_mix.h): Music Box's alone, so a computer never takes it
+ * for another firmware on the same FM-1 (they share a USB ID, and a Mac keeps the first name it saw). Never change it */
+#ifndef FM1B_USB_SERIAL_MIX
+#define FM1B_USB_SERIAL_MIX "6CF9CB1FBEC927B3C273D05F"
 #endif
 #define APP_SPLASH_RGB RGB(236, 184, 84)
 #define APP_BLOCK 256u                   /* 5.8 ms */

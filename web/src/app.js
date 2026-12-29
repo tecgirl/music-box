@@ -1,4 +1,4 @@
-/* Music Box v3.0.0 - the page */
+/* Music Box v3.0.1 - the page */
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const a in p) a in e ? e[a] = p[a] : e.setAttribute(a, p[a]); e.append(...k); return e; };
 const store = { get(k) { try { return localStorage.getItem("musicbox." + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("musicbox." + k, v); } catch { /* a private window */ } } };
@@ -565,7 +565,7 @@ function wire() {
   };
 }
 function fromUnit(p, input) {
-  if (p[3] === 5) { const out = [...access.outputs.values()].find((o) => o.name === input.name) || null; if (out) { unit = { in: input, out, v: p[7] - 48 }; $("lkput").disabled = $("lkget").disabled = false; lk(`Connected to Music Box ${String.fromCharCode(p[7])}.${String.fromCharCode(p[8])}.${String.fromCharCode(p[9])} on ${input.name}.`); } }
+  if (p[3] === 5) { const out = [...access.outputs.values()].find((o) => o.name === input.name) || null; if (out) { unit = { in: input, out, v: p[7] - 48 }; $("lkput").disabled = $("lkget").disabled = false; lk(`Connected to your FM-1, running Music Box ${String.fromCharCode(p[7])}.${String.fromCharCode(p[8])}.${String.fromCharCode(p[9])}.`); } }
   else if (p[3] === 2) { const s = readSong(p); if (s) { clearTimeout(waiting); adopt(s); lk(`Fetched “${s.name}”. Press Save to keep it here.`); } }
   else if (p[3] === 11) {                 /* a long tune comes in parts, each one asked for */
     const k = p[4], n = p[5]; if (!k) coming = []; if (!coming || k !== coming.length) return; coming.push(...[p.slice(6)]);
