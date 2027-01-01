@@ -2,6 +2,8 @@
 
 A cylinder music box that plays in your browser and on the FM-1 synthesizer.
 
+![Music Box in the browser](docs/screenshots/music-box-fm1.png)
+
 ### [Open the Music Box](https://tecgirl.github.io/music-box/)
 
 - **Sixteen tunes** already on the cylinder, from 18 seconds of Greensleeves to a minute and a half of Mozart
